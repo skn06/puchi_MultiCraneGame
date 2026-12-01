@@ -1,3 +1,4 @@
+
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -18,6 +19,10 @@ public class PrizeManager : MonoBehaviour
     [Tooltip("配置時に景品のY軸方向の向きもランダムにする")]
     [SerializeField] private bool randomizeYRotation = true;
 
+    [Header("Initial Pose Settings")]
+    [Tooltip("初期落下時に景品の回転を制限する")]
+    [SerializeField] private bool freezeInitialRotation = false;
+
     private Transform[] originalParents;
     private Vector3[] originalLocalScales;
     private Quaternion[] originalWorldRotations;
@@ -36,6 +41,35 @@ public class PrizeManager : MonoBehaviour
         if (randomizeOnStart)
         {
             ResetAndRandomizePrizes();
+        }
+    }
+
+    // 景品の表示・非表示を切り替える。
+    public void SetPrizesActive(bool active)
+    {
+        foreach (Rigidbody prize in prizes)
+        {
+            if (prize == null) continue;
+
+            prize.gameObject.SetActive(active);
+        }
+    }
+
+    // 難易度に応じて景品の設定を変更する。
+    public void ApplyDifficulty(
+        float prizeScale,
+        bool freezeRotation)
+    {
+        freezeInitialRotation = freezeRotation;
+
+        for (int i = 0; i < prizes.Length; i++)
+        {
+            if (prizes[i] == null) continue;
+
+            Vector3 scale = Vector3.one * prizeScale;
+
+            prizes[i].transform.localScale = scale;
+            originalLocalScales[i] = scale;
         }
     }
 
@@ -145,6 +179,11 @@ public class PrizeManager : MonoBehaviour
         {
             Rigidbody prize = prizes[i];
             if (prize == null) continue;
+
+            // 難易度に応じて初期姿勢の回転を制限する。
+            prize.constraints = freezeInitialRotation
+                ? RigidbodyConstraints.FreezeRotation
+                : RigidbodyConstraints.None;
 
             prize.detectCollisions = originalDetectCollisions[i];
             prize.useGravity = originalUseGravity[i];

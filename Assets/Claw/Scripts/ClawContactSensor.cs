@@ -1,10 +1,12 @@
+
 using System.Collections.Generic;
 using UnityEngine;
 
 public class ClawContactSensor : MonoBehaviour
 {
-    private readonly HashSet<Rigidbody> touchingPrizes
-        = new HashSet<Rigidbody>();
+    // 景品ごとの接触数を管理する。
+    private readonly Dictionary<Rigidbody, int> touchingPrizes
+        = new Dictionary<Rigidbody, int>();
 
     public bool IsTouchingPrize => touchingPrizes.Count > 0;
 
@@ -13,7 +15,7 @@ public class ClawContactSensor : MonoBehaviour
     {
         get
         {
-            foreach (Rigidbody prize in touchingPrizes)
+            foreach (Rigidbody prize in touchingPrizes.Keys)
             {
                 if (prize != null)
                 {
@@ -28,16 +30,33 @@ public class ClawContactSensor : MonoBehaviour
     // 指定した景品にこの爪が触れているかを返す。
     public bool IsTouching(Rigidbody prize)
     {
-        return prize != null && touchingPrizes.Contains(prize);
+        return prize != null
+            && touchingPrizes.ContainsKey(prize);
     }
 
     private void OnCollisionEnter(Collision collision)
     {
         Rigidbody prize = collision.rigidbody;
 
-        if (prize != null && prize.CompareTag("Prize"))
+        if (prize == null || !prize.CompareTag("Prize"))
+            return;
+
+        // 景品ごとの接触数を増やす。
+        if (touchingPrizes.ContainsKey(prize))
         {
-            touchingPrizes.Add(prize);
+            touchingPrizes[prize]++;
+        }
+        else
+        {
+            touchingPrizes.Add(prize, 1);
+        }
+
+        // 爪が接触した景品の回転制限を解除する。
+        if ((prize.constraints
+            & RigidbodyConstraints.FreezeRotation) != 0)
+        {
+            prize.constraints &=
+                ~RigidbodyConstraints.FreezeRotation;
         }
     }
 
@@ -45,7 +64,15 @@ public class ClawContactSensor : MonoBehaviour
     {
         Rigidbody prize = collision.rigidbody;
 
-        if (prize != null)
+        if (prize == null
+            || !touchingPrizes.ContainsKey(prize))
+            return;
+
+        // 景品との接触数を減らす。
+        touchingPrizes[prize]--;
+
+        // すべての接触がなくなった場合のみ削除する。
+        if (touchingPrizes[prize] <= 0)
         {
             touchingPrizes.Remove(prize);
         }

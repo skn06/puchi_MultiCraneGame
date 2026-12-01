@@ -46,6 +46,9 @@ public class CraneUnit : MonoBehaviour
     [Tooltip("前後左右を操作できる制限時間 [秒]")]
     [SerializeField, Min(0f)] private float playTimeLimit = 15f;
 
+    [Tooltip("難易度が選択されるまでゲーム開始を待つ")]
+    [SerializeField] private bool waitForDifficultySelection = false;
+
     [Header("Operation Delays")]
     [Tooltip("降下停止から爪を閉じ始めるまでの待ち時間 [秒]")]
     [SerializeField, Min(0f)] private float beforeCloseDelay = 0.7f;
@@ -102,7 +105,8 @@ public class CraneUnit : MonoBehaviour
         WaitingForPrizeDetection,
         WaitingBeforePrizeDisplay,
         ReturningHome,
-        ResultComplete
+        ResultComplete,
+        WaitingForDifficulty
     }
 
     private CraneState state = CraneState.Idle;
@@ -144,8 +148,17 @@ public class CraneUnit : MonoBehaviour
         {
             resultDisplay.HideAll();
         }
-
-        ResetPlayTimer();
+        
+        if (waitForDifficultySelection)
+        {
+            state = CraneState.WaitingForDifficulty;
+            remainingPlayTime = playTimeLimit;
+            playTimerRunning = false;
+        }
+        else
+        {
+            ResetPlayTimer();
+        }
     }
 
     // 降下 → 待機 → 爪を閉じる → 待機 → 上昇 → 取出口へ移動、
@@ -540,6 +553,19 @@ public class CraneUnit : MonoBehaviour
     {
         remainingPlayTime = playTimeLimit;
         playTimerRunning = true;
+    }
+
+    // 難易度に応じて降下下限を変更し、ゲームを開始する。
+    public void BeginFirstGame(float minimumY)
+    {
+        if (state != CraneState.WaitingForDifficulty)
+            return;
+
+        minY = minimumY;
+
+        state = CraneState.Idle;
+
+        ResetPlayTimer();
     }
 
     // 降下を停止し、爪を閉じるまでの待機を開始する。

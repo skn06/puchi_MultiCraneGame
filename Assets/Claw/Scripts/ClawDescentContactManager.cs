@@ -76,6 +76,8 @@ public class ClawDescentContactManager : MonoBehaviour
 
         contactCounts[index]++;
 
+        ReleaseRotationConstraint(other);
+
         if (showDebugLog)
         {
             Debug.Log(
@@ -113,6 +115,8 @@ public class ClawDescentContactManager : MonoBehaviour
     {
         bodyContactCount++;
 
+        ReleaseRotationConstraint(other);
+
         if (showDebugLog)
         {
             Debug.Log(
@@ -135,6 +139,19 @@ public class ClawDescentContactManager : MonoBehaviour
                 + other.name
             );
         }
+    }
+
+    // 爪が接触した景品の回転制限を解除する。
+    private void ReleaseRotationConstraint(Collider other)
+    {
+        if (other == null) return;
+
+        Rigidbody prize = other.attachedRigidbody;
+
+        if (prize == null || !prize.CompareTag("Prize"))
+            return;
+
+        prize.constraints &= ~RigidbodyConstraints.FreezeRotation;
     }
 
     public void ResetContacts()
