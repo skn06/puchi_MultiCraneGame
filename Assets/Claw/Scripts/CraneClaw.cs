@@ -26,13 +26,7 @@ public class CraneClaw : MonoBehaviour
     [Header("Movement")]
     [SerializeField] private float rotationSpeed = 90f;
 
-    
     private bool isClosed = false;
-
-    // 景品に接触した爪は、そのプレイ中はそれ以上閉じない。
-    private bool claw1StoppedByPrize = false;
-    private bool claw2StoppedByPrize = false;
-    private bool claw3StoppedByPrize = false;
 
     private void Update()
     {
@@ -40,47 +34,31 @@ public class CraneClaw : MonoBehaviour
         float target2 = isClosed ? claw2ClosedY : claw2OpenY;
         float target3 = isClosed ? claw3ClosedY : claw3OpenY;
 
-        // 閉じている途中で景品に触れた爪は、その位置で停止させる。
-        if (isClosed)
-        {
-            if (!claw1StoppedByPrize &&
-                claw1Sensor != null &&
-                claw1Sensor.IsTouchingPrize)
-            {
-                claw1StoppedByPrize = true;
-            }
-        
-
-            if (!claw2StoppedByPrize &&
-                claw2Sensor != null &&
-                claw2Sensor.IsTouchingPrize)
-            {
-                claw2StoppedByPrize = true;
-            }
-
-            if (!claw3StoppedByPrize &&
-                claw3Sensor != null &&
-                claw3Sensor.IsTouchingPrize)
-            {
-                claw3StoppedByPrize = true;
-            }
-        }
-
-        // 景品に当たった爪以外は通常どおり目標角度まで動かす。
-        if (!claw1StoppedByPrize)
+        // 接触状態を毎回確認し、接触していない爪を動かす。
+        // 景品から離れた場合は閉じる動作を再開する。
+        if (!IsBlockedByPrize(claw1Sensor))
         {
             RotateTo(claw1Rotate, target1);
         }
 
-        if (!claw2StoppedByPrize)
+        if (!IsBlockedByPrize(claw2Sensor))
         {
             RotateTo(claw2Rotate, target2);
         }
 
-        if (!claw3StoppedByPrize)
+        if (!IsBlockedByPrize(claw3Sensor))
         {
             RotateTo(claw3Rotate, target3);
         }
+    }
+
+    // 閉じる指令が出ていて、
+    // 現在景品に接触している場合のみ停止する。
+    private bool IsBlockedByPrize(ClawContactSensor sensor)
+    {
+        return isClosed &&
+               sensor != null &&
+               sensor.IsTouchingPrize;
     }
 
     private void RotateTo(Transform target, float targetY)
@@ -95,11 +73,11 @@ public class CraneClaw : MonoBehaviour
             rotationSpeed * Time.deltaTime
         );
 
-        target.localRotation = Quaternion.Euler(0f, newY, 0f);
+        target.localRotation =
+            Quaternion.Euler(0f, newY, 0f);
     }
 
     public bool IsMoving
-    
     {
         get
         {
@@ -108,15 +86,20 @@ public class CraneClaw : MonoBehaviour
             float target3 = isClosed ? claw3ClosedY : claw3OpenY;
 
             bool claw1Moving =
-                !claw1StoppedByPrize && !IsAtTarget(claw1Rotate, target1);
+                !IsBlockedByPrize(claw1Sensor) &&
+                !IsAtTarget(claw1Rotate, target1);
 
             bool claw2Moving =
-                !claw2StoppedByPrize && !IsAtTarget(claw2Rotate, target2);
+                !IsBlockedByPrize(claw2Sensor) &&
+                !IsAtTarget(claw2Rotate, target2);
 
             bool claw3Moving =
-                !claw3StoppedByPrize && !IsAtTarget(claw3Rotate, target3);
+                !IsBlockedByPrize(claw3Sensor) &&
+                !IsAtTarget(claw3Rotate, target3);
 
-            return claw1Moving || claw2Moving || claw3Moving;
+            return claw1Moving ||
+                   claw2Moving ||
+                   claw3Moving;
         }
     }
 
@@ -125,7 +108,10 @@ public class CraneClaw : MonoBehaviour
         if (target == null) return true;
 
         return Mathf.Abs(
-            Mathf.DeltaAngle(target.localEulerAngles.y, targetY)
+            Mathf.DeltaAngle(
+                target.localEulerAngles.y,
+                targetY
+            )
         ) < 0.1f;
     }
 
@@ -144,23 +130,10 @@ public class CraneClaw : MonoBehaviour
     public void Open()
     {
         isClosed = false;
-
-        // 次に閉じるときのため、景品による停止状態を解除する。
-        ResetPrizeStops();
     }
 
     public void Close()
     {
-        // 新しい閉じ動作を始めるため、前回の接触状態をリセットする。
-        ResetPrizeStops();
-
         isClosed = true;
-    }
-
-    private void ResetPrizeStops()
-    {
-        claw1StoppedByPrize = false;
-        claw2StoppedByPrize = false;
-        claw3StoppedByPrize = false;
     }
 }

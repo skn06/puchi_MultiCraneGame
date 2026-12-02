@@ -2466,7 +2466,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 360838172}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 2.5, z: 0}
+  m_LocalPosition: {x: 0, y: 1.5, z: 0}
   m_LocalScale: {x: 0.11641792, y: 0.13745709, z: 1.6896551}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -10388,7 +10388,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   mainCrane: {fileID: 1378636664}
   mainLifMag: {fileID: 1514171645}
-  centerLifMag: {fileID: 1743662104}
+  centerLifMag: {fileID: 360838173}
   claw: {fileID: 919132149032648401}
   descentContactManager: {fileID: 919132149032648403}
   prizeGrabber: {fileID: 919132149032648402}
@@ -10397,8 +10397,8 @@ MonoBehaviour:
   prizeResultPresenter: {fileID: 1518756806}
   prizeExitDetector: {fileID: 1791717473}
   prizeManager: {fileID: 2075570158}
-  forwardBackSpeed: 200
-  leftRightSpeed: 200
+  forwardBackSpeed: 100
+  leftRightSpeed: 100
   upDownSpeed: 200
   playTimeLimit: 15
   waitForDifficultySelection: 1
@@ -10413,7 +10413,7 @@ MonoBehaviour:
   minX: -0.185
   maxX: 0.185
   minY: -7.5
-  maxY: 2.5
+  maxY: 1.5
 --- !u!1001 &1396992272
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -14858,7 +14858,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1968834313}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 16.123001, z: 0}
+  m_LocalPosition: {x: 0, y: 15.3955, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -14882,6 +14882,9 @@ MonoBehaviour:
   ropeLengthTarget: {fileID: 1087046846}
   ropeAnchor: {fileID: 1003162586}
   minimumRopeLength: 0.05
+  horizontalSpring: 200
+  horizontalDamper: 28
+  maxHorizontalAcceleration: 80
 --- !u!153 &1968834316
 ConfigurableJoint:
   m_ObjectHideFlags: 0
@@ -14994,7 +14997,7 @@ Rigidbody:
   serializedVersion: 4
   m_Mass: 3
   m_Drag: 0.5
-  m_AngularDrag: 2
+  m_AngularDrag: 8
   m_CenterOfMass: {x: 0, y: 0, z: 0}
   m_InertiaTensor: {x: 1, y: 1, z: 1}
   m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
@@ -15007,7 +15010,7 @@ Rigidbody:
   m_ImplicitCom: 1
   m_ImplicitTensor: 1
   m_UseGravity: 1
-  m_IsKinematic: 1
+  m_IsKinematic: 0
   m_Interpolate: 1
   m_Constraints: 0
   m_CollisionDetection: 3
