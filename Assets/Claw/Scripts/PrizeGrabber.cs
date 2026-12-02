@@ -62,28 +62,31 @@ public class PrizeGrabber : MonoBehaviour
     // 同じ景品に2本以上の爪が接触しているか確認する。
     private Rigidbody FindGrabbablePrize()
     {
-        Rigidbody prize = claw1Sensor != null
-            ? claw1Sensor.AnyTouchingPrize
-            : null;
-
-        if (prize != null)
+        if (claw1Sensor != null)
         {
-            if ((claw2Sensor != null && claw2Sensor.IsTouching(prize))
-                || (claw3Sensor != null && claw3Sensor.IsTouching(prize)))
+            foreach (Rigidbody prize in claw1Sensor.TouchingPrizes)
             {
-                return prize;
+                if (prize == null) continue;
+
+                if ((claw2Sensor != null && claw2Sensor.IsTouching(prize))
+                    || (claw3Sensor != null && claw3Sensor.IsTouching(prize)))
+                {
+                    return prize;
+                }
             }
         }
 
-        prize = claw2Sensor != null
-            ? claw2Sensor.AnyTouchingPrize
-            : null;
-
-        if (prize != null
-            && claw3Sensor != null
-            && claw3Sensor.IsTouching(prize))
+        if (claw2Sensor != null && claw3Sensor != null)
         {
-            return prize;
+            foreach (Rigidbody prize in claw2Sensor.TouchingPrizes)
+            {
+                if (prize == null) continue;
+
+                if (claw3Sensor.IsTouching(prize))
+                {
+                    return prize;
+                }
+            }
         }
 
         return null;

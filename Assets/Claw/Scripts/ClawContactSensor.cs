@@ -10,6 +10,10 @@ public class ClawContactSensor : MonoBehaviour
 
     public bool IsTouchingPrize => touchingPrizes.Count > 0;
 
+    // 現在この爪が接触しているすべての景品を取得する。
+    public IEnumerable<Rigidbody> TouchingPrizes
+        => touchingPrizes.Keys;
+
     // 現在触れている景品を1つ取得する。
     public Rigidbody AnyTouchingPrize
     {
