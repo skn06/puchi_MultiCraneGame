@@ -9,6 +9,9 @@ public class DebugFreeCamera : MonoBehaviour
     [Header("Mouse Look")]
     [SerializeField] private float mouseSensitivity = 2f;
 
+    [Header("Joystick Look")]
+    [SerializeField, Min(0f)] private float joystickRotationSpeed = 60f;
+
     [Header("Mouse Pan")]
     [SerializeField] private float panSensitivity = 20f;
 
@@ -17,13 +20,13 @@ public class DebugFreeCamera : MonoBehaviour
     private const string MiniVerticalAxis = "JoyStick2MiniVertical";
 
     // Both debug cameras share the joystick mode.
-    private static bool joystickPanMode;
+    private static bool joystickRotationMode;
     private static int lastToggleFrame;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetJoystickMode()
     {
-        joystickPanMode = false;
+        joystickRotationMode = false;
         lastToggleFrame = -1;
     }
 
@@ -33,7 +36,7 @@ public class DebugFreeCamera : MonoBehaviour
     private void Start()
     {
         Vector3 angles = transform.eulerAngles;
-        rotationX = angles.x;
+        rotationX = Mathf.DeltaAngle(0f, angles.x);
         rotationY = angles.y;
     }
 
@@ -41,7 +44,7 @@ public class DebugFreeCamera : MonoBehaviour
     {
         if (lastToggleFrame != Time.frameCount && Input.GetButtonDown(ModeToggleButton))
         {
-            joystickPanMode = !joystickPanMode;
+            joystickRotationMode = !joystickRotationMode;
             lastToggleFrame = Time.frameCount;
         }
 
@@ -72,18 +75,10 @@ public class DebugFreeCamera : MonoBehaviour
             forwardInput -= 1f;
         }
 
-        float miniVertical = Input.GetAxisRaw(MiniVerticalAxis);
         Vector3 direction = transform.forward * forwardInput;
-
-        if (joystickPanMode)
+        if (!joystickRotationMode)
         {
-            float miniHorizontal = Input.GetAxisRaw(MiniHorizontalAxis);
-            Vector2 panInput = Vector2.ClampMagnitude(new Vector2(miniHorizontal, miniVertical), 1f);
-            direction += transform.right * panInput.x + transform.up * panInput.y;
-        }
-        else
-        {
-            direction = transform.forward * Mathf.Clamp(forwardInput + miniVertical, -1f, 1f);
+            direction += transform.right * Input.GetAxisRaw(MiniHorizontalAxis);
         }
 
         transform.position += direction * speed * Time.deltaTime;
@@ -103,13 +98,26 @@ public class DebugFreeCamera : MonoBehaviour
         }
     }
 
-    // 右クリック中だけマウス操作で視点を回転する。
+    // 右ドラッグまたは回転モードのミニスティックで、その場で視点を回転する。
     private void RotateCamera()
     {
-        if (!Input.GetMouseButton(1)) return;
+        Vector2 look = Vector2.zero;
+        if (Input.GetMouseButton(1))
+        {
+            look = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"))
+                * mouseSensitivity;
+        }
 
-        rotationY += Input.GetAxis("Mouse X") * mouseSensitivity;
-        rotationX -= Input.GetAxis("Mouse Y") * mouseSensitivity;
+        if (joystickRotationMode)
+        {
+            look += new Vector2(Input.GetAxisRaw(MiniHorizontalAxis), Input.GetAxisRaw(MiniVerticalAxis))
+                * (joystickRotationSpeed * Time.deltaTime);
+        }
+
+        if (look == Vector2.zero) return;
+
+        rotationY += look.x;
+        rotationX -= look.y;
 
         rotationX = Mathf.Clamp(rotationX, -89f, 89f);
 

@@ -12148,7 +12148,7 @@ MonoBehaviour:
   liftToggleKey: 116
   joystickLiftToggleButton: JoyStick2RedButton
   clawToggleKey: 103
-  joystickClawToggleButton: CraneClawToggle
+  joystickClawToggleButton: 
   nextGameKey: 32
   joystickNextGameButton: 32
 --- !u!114 &1612894384
