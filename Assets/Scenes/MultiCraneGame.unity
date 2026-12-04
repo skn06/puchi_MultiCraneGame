@@ -12135,7 +12135,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   crane: {fileID: 1378636666}
-  inputMode: 0
+  inputMode: 1
   deadZone: 0.1
   forwardKey: 101
   backwardKey: 100
