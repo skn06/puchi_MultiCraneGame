@@ -12,6 +12,21 @@ public class DebugFreeCamera : MonoBehaviour
     [Header("Mouse Pan")]
     [SerializeField] private float panSensitivity = 20f;
 
+    private const string ModeToggleButton = "JoyStick2BlackButton";
+    private const string MiniHorizontalAxis = "JoyStick2MiniHorizontal";
+    private const string MiniVerticalAxis = "JoyStick2MiniVertical";
+
+    // Both debug cameras share the joystick mode.
+    private static bool joystickPanMode;
+    private static int lastToggleFrame;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetJoystickMode()
+    {
+        joystickPanMode = false;
+        lastToggleFrame = -1;
+    }
+
     private float rotationX;
     private float rotationY;
 
@@ -24,6 +39,12 @@ public class DebugFreeCamera : MonoBehaviour
 
     private void Update()
     {
+        if (lastToggleFrame != Time.frameCount && Input.GetButtonDown(ModeToggleButton))
+        {
+            joystickPanMode = !joystickPanMode;
+            lastToggleFrame = Time.frameCount;
+        }
+
         MoveCamera();
         RotateCamera();
     }
@@ -39,19 +60,33 @@ public class DebugFreeCamera : MonoBehaviour
         }
 
         // ↑/↓で前後移動する。
-        Vector3 direction = Vector3.zero;
+        float forwardInput = 0f;
 
         if (Input.GetKey(KeyCode.UpArrow))
         {
-            direction += transform.forward;
+            forwardInput += 1f;
         }
 
         if (Input.GetKey(KeyCode.DownArrow))
         {
-            direction -= transform.forward;
+            forwardInput -= 1f;
         }
 
-        transform.position += direction.normalized * speed * Time.deltaTime;
+        float miniVertical = Input.GetAxisRaw(MiniVerticalAxis);
+        Vector3 direction = transform.forward * forwardInput;
+
+        if (joystickPanMode)
+        {
+            float miniHorizontal = Input.GetAxisRaw(MiniHorizontalAxis);
+            Vector2 panInput = Vector2.ClampMagnitude(new Vector2(miniHorizontal, miniVertical), 1f);
+            direction += transform.right * panInput.x + transform.up * panInput.y;
+        }
+        else
+        {
+            direction = transform.forward * Mathf.Clamp(forwardInput + miniVertical, -1f, 1f);
+        }
+
+        transform.position += direction * speed * Time.deltaTime;
 
         // 左クリック中は、マウスの移動量に応じて上下左右に移動する。
         if (Input.GetMouseButton(0))
