@@ -28,8 +28,19 @@ public class CraneClaw : MonoBehaviour
 
     private bool isClosed = false;
 
-    private void Update()
+    private PrizeGrabber prizeGrabber;
+
+    private void Awake()
     {
+        prizeGrabber = GetComponent<PrizeGrabber>();
+    }
+
+    private void FixedUpdate()
+    {
+        // 景品保持中は、掴んだ時点の爪の角度を維持する。
+        if (isClosed && prizeGrabber != null && prizeGrabber.HasPrize)
+            return;
+
         float target1 = isClosed ? claw1ClosedY : claw1OpenY;
         float target2 = isClosed ? claw2ClosedY : claw2OpenY;
         float target3 = isClosed ? claw3ClosedY : claw3OpenY;
@@ -70,7 +81,7 @@ public class CraneClaw : MonoBehaviour
         float newY = Mathf.MoveTowardsAngle(
             angles.y,
             targetY,
-            rotationSpeed * Time.deltaTime
+            rotationSpeed * Time.fixedDeltaTime
         );
 
         target.localRotation =
@@ -81,6 +92,10 @@ public class CraneClaw : MonoBehaviour
     {
         get
         {
+            // 景品保持中は爪の閉じる動作が完了している。
+            if (isClosed && prizeGrabber != null && prizeGrabber.HasPrize)
+                return false;
+
             float target1 = isClosed ? claw1ClosedY : claw1OpenY;
             float target2 = isClosed ? claw2ClosedY : claw2OpenY;
             float target3 = isClosed ? claw3ClosedY : claw3OpenY;
