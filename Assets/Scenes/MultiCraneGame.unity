@@ -881,6 +881,7 @@ MonoBehaviour:
   moveSpeed: 5
   fastMoveMultiplier: 3
   mouseSensitivity: 2
+  joystickRotationSpeed: 60
   panSensitivity: 40
 --- !u!81 &132535511
 AudioListener:
@@ -4911,6 +4912,7 @@ MonoBehaviour:
   moveSpeed: 5
   fastMoveMultiplier: 3
   mouseSensitivity: 2
+  joystickRotationSpeed: 60
   panSensitivity: 40
 --- !u!81 &622769579
 AudioListener:
@@ -12135,7 +12137,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   crane: {fileID: 1378636666}
-  inputMode: 1
+  inputMode: 0
   deadZone: 0.1
   forwardKey: 101
   backwardKey: 100
@@ -15337,10 +15339,10 @@ MonoBehaviour:
   clawScaleRoot: {fileID: 162500593}
   easyPrizeScale: 0.55
   easyClawScale: 1.65
-  easyMinY: -7.15
+  easyMinY: -7.3
   normalPrizeScale: 0.4
   normalClawScale: 1.4
-  normalMinY: -7.5
+  normalMinY: -7.8
   easyKey: 49
   normalKey: 50
 --- !u!4 &2017068187
@@ -17084,7 +17086,7 @@ MonoBehaviour:
   stopSurfaceLayers:
     serializedVersion: 2
     m_Bits: 256
-  showDebugLog: 1
+  showDebugLog: 0
 --- !u!1 &919132149105852279
 GameObject:
   m_ObjectHideFlags: 0

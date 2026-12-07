@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -66,6 +67,151 @@ public class ClawDescentContactManager : MonoBehaviour
 
         return (stopSurfaceLayers.value & layerBit) != 0;
     }
+
+
+    // 降下停止用のBox Colliderを保持する。
+    private List<BoxCollider> descentBoxes;
+
+    // 接触面との微小な余裕 [m]
+    [Header("Descent Settings")]
+    [Tooltip("接触面の何m手前で降下を停止するか")]
+    [SerializeField, Min(0f)]
+    private float descentClearance = 0.001f;
+
+    // 爪3本と上部連結部の降下停止用Colliderを取得する。
+    private void CacheDescentBoxes()
+    {
+        descentBoxes = new List<BoxCollider>();
+
+        BoxCollider[] boxes =
+            GetComponentsInChildren<BoxCollider>(true);
+
+        foreach (BoxCollider box in boxes)
+        {
+            ClawDescentContactSensor fingerSensor =
+                box.GetComponent<ClawDescentContactSensor>();
+
+            ClawDescentBodySensor bodySensor =
+                box.GetComponent<ClawDescentBodySensor>();
+
+            if (fingerSensor != null || bodySensor != null)
+            {
+                descentBoxes.Add(box);
+            }
+        }
+    }
+
+    // 降下予定距離の範囲内で、最も近い停止対象を探す。
+    public bool TryGetSafeDescentDistance(
+        Vector3 worldMovement,
+        out float safeDistance,
+        out Collider stopTarget)
+    {
+        float maxDistance = worldMovement.magnitude;
+
+        safeDistance = maxDistance;
+        stopTarget = null;
+
+        if (maxDistance <= Mathf.Epsilon)
+            return false;
+
+        if (descentBoxes == null)
+            CacheDescentBoxes();
+
+        Vector3 direction = worldMovement.normalized;
+
+        // Transformの変更を物理演算に反映する。
+        Physics.SyncTransforms();
+
+        float nearestDistance = maxDistance;
+
+        foreach (BoxCollider box in descentBoxes)
+        {
+            if (box == null
+                || !box.enabled
+                || !box.isTrigger
+                || !box.gameObject.activeInHierarchy)
+            {
+                continue;
+            }
+
+            Transform t = box.transform;
+
+            Vector3 scale = t.lossyScale;
+
+            scale = new Vector3(
+                Mathf.Abs(scale.x),
+                Mathf.Abs(scale.y),
+                Mathf.Abs(scale.z)
+            );
+
+            Vector3 center = t.TransformPoint(box.center);
+
+            Vector3 halfExtents =
+                Vector3.Scale(box.size * 0.5f, scale);
+
+            RaycastHit[] hits = Physics.BoxCastAll(
+                center,
+                halfExtents,
+                direction,
+                t.rotation,
+                maxDistance,
+                Physics.AllLayers,
+                QueryTriggerInteraction.Collide
+            );
+
+            foreach (RaycastHit hit in hits)
+            {
+                Collider other = hit.collider;
+
+                if (other == null)
+                    continue;
+
+                // 自分自身の爪・連結部は除外する。
+                if (other.transform == transform
+                    || other.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                // 既存の停止対象判定を利用する。
+                if (!IsStopTarget(other))
+                    continue;
+
+                // 既存のLayer間の衝突設定を維持する。
+                if (Physics.GetIgnoreLayerCollision(
+                    box.gameObject.layer,
+                    other.gameObject.layer))
+                {
+                    continue;
+                }
+
+                if (Physics.GetIgnoreCollision(box, other))
+                    continue;
+
+                // 最初に接触する対象を記録する。
+                if (stopTarget == null
+                    || hit.distance < nearestDistance)
+                {
+                    nearestDistance = hit.distance;
+                    stopTarget = other;
+                }
+            }
+        }
+
+        if (stopTarget == null)
+            return false;
+
+        // 接触面に食い込まないよう、わずかに手前で止める。
+        safeDistance = Mathf.Max(
+            0f,
+            nearestDistance - descentClearance
+        );
+
+        return true;
+    }
+
+
 
     public void RegisterContact(int fingerNumber, Collider other)
     {
@@ -142,7 +288,7 @@ public class ClawDescentContactManager : MonoBehaviour
     }
 
     // 爪が接触した景品の回転制限を解除する。
-    private void ReleaseRotationConstraint(Collider other)
+    public void ReleaseRotationConstraint(Collider other)
     {
         if (other == null) return;
 

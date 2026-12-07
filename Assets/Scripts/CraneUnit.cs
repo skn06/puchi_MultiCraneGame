@@ -94,6 +94,7 @@ public class CraneUnit : MonoBehaviour
     {
         Idle,
         Descending,
+        SettlingAfterDescent,
         WaitingBeforeClose,
         Closing,
         WaitingBeforeAscending,
@@ -112,6 +113,8 @@ public class CraneUnit : MonoBehaviour
     private CraneState state = CraneState.Idle;
 
     private float stateTimer = 0f;
+
+    private HandSuspension handSuspension;
 
     private float remainingPlayTime;
     private bool playTimerRunning;
@@ -203,11 +206,32 @@ public class CraneUnit : MonoBehaviour
             return;
         }
 
-        // 降下中にTを押したら、その場で停止して爪を閉じる。
+        // 降下中にTを押したら、実際のハンド位置で停止する。
         if (state == CraneState.Descending)
         {
-            BeginWaitingBeforeClose();
+            if (handSuspension != null)
+            {
+                Vector3 position = centerLifMag.localPosition;
+
+                position.y = Mathf.Max(
+                    position.y,
+                    handSuspension.GetCommandYForHandDrop(
+                        centerLifMag,
+                        Vector3.zero,
+                        minY,
+                        maxY
+                    )
+                );
+
+                centerLifMag.localPosition = position;
+
+                handSuspension.BrakeNearDescentEnd();
+            }
+
+            state = CraneState.SettlingAfterDescent;
+            stateTimer = 3f;
         }
+
     }
 
     // Gキーによる爪の手動開閉。
@@ -239,34 +263,205 @@ public class CraneUnit : MonoBehaviour
         Vector3 position = centerLifMag.localPosition;
 
         switch (state)
-        {
+        {            
             case CraneState.Descending:
-
-                // 景品またはクレーンゲーム本体に接触したら、
-                // その場で降下を停止して爪を閉じる前の待機へ移る。
+            {
+                // 既に停止対象に接触している場合。
                 if (descentContactManager != null
                     && descentContactManager.AnyTouching)
                 {
+                    if (handSuspension != null)
+                    {
+                        position.y = Mathf.Max(
+                            position.y,
+                            handSuspension.GetCommandYForHandDrop(
+                                centerLifMag,
+                                Vector3.zero,
+                                minY,
+                                maxY
+                            )
+                        );
+
+                        centerLifMag.localPosition = position;
+                    }
+
+                    Debug.Log(
+                        "降下停止：接触検知 Y = " + position.y
+                    );
+
                     BeginWaitingBeforeClose();
+
                     break;
                 }
 
-                position.y = Mathf.MoveTowards(
+                float nextY = Mathf.MoveTowards(
                     position.y,
                     minY,
                     step
                 );
 
+                Vector3 localMovement =
+                    Vector3.up * (nextY - position.y);
+
+                Vector3 worldMovement =
+                    centerLifMag.parent != null
+                    ? centerLifMag.parent.TransformVector(
+                        localMovement
+                    )
+                    : localMovement;
+
+                // ロープのたるみを含めた落下可能距離を求める。
+                Vector3 predictionMovement = worldMovement;
+
+                if (handSuspension != null)
+                {
+                    predictionMovement =
+                        worldMovement.normalized
+                        * handSuspension.GetAvailableDescentDistance(
+                            worldMovement
+                        );
+                }
+
+                // 実際の爪の位置から接触を予測する。
+                if (descentContactManager != null
+                    && descentContactManager.TryGetSafeDescentDistance(
+                        predictionMovement,
+                        out float safeDistance,
+                        out Collider stopTarget))
+                {
+                    if (handSuspension != null)
+                    {
+                        // 接触予定位置に合わせてロープ長を調整する。
+                        position.y =
+                            handSuspension.GetCommandYForHandDrop(
+                                centerLifMag,
+                                predictionMovement.normalized
+                                    * safeDistance,
+                                minY,
+                                maxY
+                            );
+                    }
+                    else
+                    {
+                        position.y = Mathf.Lerp(
+                            position.y,
+                            nextY,
+                            safeDistance / worldMovement.magnitude
+                        );
+                    }
+
+                    centerLifMag.localPosition = position;
+
+                    if (handSuspension != null)
+                    {
+                        handSuspension.BrakeNearDescentEnd();
+                    }
+
+                    descentContactManager.ReleaseRotationConstraint(
+                        stopTarget
+                    );
+
+                    Debug.Log(
+                        "降下停止：予測接触 / "
+                        + stopTarget.name
+                        + " / Y = "
+                        + position.y
+                    );
+
+                    // 実際のハンドが停止位置に到達するまで待つ。
+                    state = CraneState.SettlingAfterDescent;
+                    stateTimer = 3f;
+
+                    break;
+                }
+
+                // 接触予測がなければ通常どおり降下する。
+                position.y = nextY;
+
                 centerLifMag.localPosition = position;
 
-                // 何にも接触しなかった場合でも、
-                // 安全限界のminYまで来たら降下を停止する。
+                // 安全限界に達した場合も実際のハンドを待つ。
                 if (Mathf.Approximately(position.y, minY))
                 {
-                    BeginWaitingBeforeClose();
+                    Debug.Log(
+                        "降下停止：下限到達 Y = " + position.y
+                    );
+
+                    if (handSuspension != null)
+                    {
+                        handSuspension.BrakeNearDescentEnd();
+                    }
+
+                    state = CraneState.SettlingAfterDescent;
+                    stateTimer = 3f;
                 }
 
                 break;
+            }
+
+            case CraneState.SettlingAfterDescent:
+            {
+                stateTimer -= Time.fixedDeltaTime;
+
+                bool touching =
+                    descentContactManager != null
+                    && descentContactManager.AnyTouching;
+
+                bool reached =
+                    handSuspension == null
+                    || handSuspension.HasReachedCommandLength();
+
+                // 実際にハンドの上下動が収まったか確認する。
+                bool settled =
+                    handSuspension == null
+                    || handSuspension.IsVerticalMotionSettled;
+
+                if (touching && handSuspension != null)
+                {
+                    position.y = Mathf.Max(
+                        position.y,
+                        handSuspension.GetCommandYForHandDrop(
+                            centerLifMag,
+                            Vector3.zero,
+                            minY,
+                            maxY
+                        )
+                    );
+
+                    centerLifMag.localPosition = position;
+                }
+
+                // 到達待機中も落下速度を制御する。
+                if (handSuspension != null)
+                {
+                    handSuspension.BrakeNearDescentEnd();
+                }
+
+                // 停止位置に到達し、上下動が収まるまで待つ。
+                if (((touching || reached) && settled)
+                    || stateTimer <= 0f)
+                {
+                    if (!((touching || reached) && settled))
+                    {
+                        Debug.LogWarning(
+                            "ハンドの到達待ち：タイムアウト"
+                        );
+                    }
+
+                    if (handSuspension != null)
+                    {
+                        Debug.Log(
+                            "ハンド降下完了 / 実際のロープ長 = "
+                            + handSuspension.ActualRopeLength
+                        );
+                    }
+
+                    BeginWaitingBeforeClose();
+
+                }
+
+                break;
+            }
 
             case CraneState.WaitingBeforeClose:
 
@@ -539,6 +734,13 @@ public class CraneUnit : MonoBehaviour
 
         playTimerRunning = false;
 
+        // 実際のハンドの物理制御を取得する。
+        handSuspension =
+            descentContactManager != null
+            ? descentContactManager
+                .GetComponentInParent<HandSuspension>()
+            : null;
+
         // 降下開始時は爪を開いた状態にする。
         if (claw != null)
         {
@@ -547,6 +749,7 @@ public class CraneUnit : MonoBehaviour
 
         state = CraneState.Descending;
     }
+
 
     // 制限時間を初期値に戻し、操作時間のカウントを開始する。
     private void ResetPlayTimer()

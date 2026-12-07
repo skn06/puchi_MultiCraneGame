@@ -215,6 +215,171 @@ public class HandSuspension : MonoBehaviour
         );
     }
 
+
+    // ロープのたるみを含め、ハンドが落下できる距離を計算する。
+    public float GetAvailableDescentDistance(
+        Vector3 commandMovement)
+    {
+        if (commandMovement.sqrMagnitude <= Mathf.Epsilon)
+            return 0f;
+
+        Vector3 direction = commandMovement.normalized;
+
+        float nextLength = Mathf.Max(
+            minimumRopeLength,
+            Vector3.Distance(
+                ropeTopPoint.position,
+                ropeLengthTarget.position + commandMovement
+            )
+        );
+
+        Vector3 offset =
+            handRigidbody.position - ropeTopPoint.position;
+
+        float projection = Vector3.Dot(offset, direction);
+
+        float discriminant =
+            projection * projection
+            + nextLength * nextLength
+            - offset.sqrMagnitude;
+
+        if (discriminant < 0f)
+            return 0f;
+
+        return Mathf.Max(
+            0f,
+            -projection + Mathf.Sqrt(discriminant)
+        );
+    }
+
+    // ハンドの停止予定位置に対応するLiftCommandのY座標を求める。
+    public float GetCommandYForHandDrop(
+        Transform command,
+        Vector3 worldDrop,
+        float minY,
+        float maxY)
+    {
+        float targetLength = Mathf.Max(
+            minimumRopeLength,
+            Vector3.Distance(
+                ropeTopPoint.position,
+                handRigidbody.position + worldDrop
+            )
+        );
+
+        float currentY = command.localPosition.y;
+
+        float lower = minY;
+        float upper = maxY;
+
+        for (int i = 0; i < 24; i++)
+        {
+            float middle = (lower + upper) * 0.5f;
+
+            Vector3 localMovement =
+                Vector3.up * (middle - currentY);
+
+            Vector3 worldMovement =
+                command.parent != null
+                ? command.parent.TransformVector(localMovement)
+                : localMovement;
+
+            float length = Vector3.Distance(
+                ropeTopPoint.position,
+                ropeLengthTarget.position + worldMovement
+            );
+
+            if (length > targetLength)
+                lower = middle;
+            else
+                upper = middle;
+        }
+
+        return (lower + upper) * 0.5f;
+    }
+
+    // 実際のハンドが指令ロープ長まで降下したか。
+    public bool HasReachedCommandLength()
+    {
+        float targetLength = Mathf.Max(
+            minimumRopeLength,
+            Vector3.Distance(
+                ropeTopPoint.position,
+                ropeLengthTarget.position
+            )
+        );
+
+        return ActualRopeLength >= targetLength - 0.001f;
+    }
+
+    // 降下停止予定位置に近づいたら落下速度を抑える。
+    public void BrakeNearDescentEnd()
+    {
+        float dt = Time.fixedDeltaTime;
+
+        float targetLength = Mathf.Max(
+            minimumRopeLength,
+            Vector3.Distance(
+                ropeTopPoint.position,
+                ropeLengthTarget.position
+            )
+        );
+
+        Vector3 offset =
+            handRigidbody.position - ropeTopPoint.position;
+
+        if (offset.y > 0f) return;
+
+        // 水平方向のずれを考慮する。
+        float horizontalSquared =
+            offset.x * offset.x
+            + offset.z * offset.z;
+
+        float targetVerticalLength = Mathf.Sqrt(
+            Mathf.Max(
+                0f,
+                targetLength * targetLength
+                - horizontalSquared
+            )
+        );
+
+        // 停止予定位置までの残り降下距離。
+        float remaining = Mathf.Max(
+            0f,
+            targetVerticalLength + offset.y
+        );
+
+        // 停止位置に近づくほど落下速度を小さくする。
+        float brakingAcceleration = 20f;
+
+        float speedLimit = Mathf.Min(
+            remaining / dt,
+            Mathf.Sqrt(
+                2f * brakingAcceleration * remaining
+            )
+        );
+
+        // 次の物理演算で加わる重力を考慮する。
+        float gravityY = handRigidbody.useGravity
+            ? Physics.gravity.y
+            : 0f;
+
+        float minimumVelocityY =
+            -speedLimit - gravityY * dt;
+
+        Vector3 velocity = handRigidbody.velocity;
+
+        if (velocity.y < minimumVelocityY)
+        {
+            velocity.y = minimumVelocityY;
+            handRigidbody.velocity = velocity;
+        }
+    }
+
+    // ハンドの上下方向の動きが十分に小さいか。
+    public bool IsVerticalMotionSettled =>
+        Mathf.Abs(handRigidbody.velocity.y) <= 0.05f;
+
     // 降下中にロープが急に張ることを防ぐ。
     private void LimitDescendingVelocity(float previousLength)
     {
