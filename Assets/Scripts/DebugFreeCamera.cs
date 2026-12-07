@@ -62,15 +62,15 @@ public class DebugFreeCamera : MonoBehaviour
             speed *= fastMoveMultiplier;
         }
 
-        // ↑/↓で前後移動する。
+        // I/Kで前後移動する。
         float forwardInput = 0f;
 
-        if (Input.GetKey(KeyCode.UpArrow))
+        if (Input.GetKey(KeyCode.I))
         {
             forwardInput += 1f;
         }
 
-        if (Input.GetKey(KeyCode.DownArrow))
+        if (Input.GetKey(KeyCode.K))
         {
             forwardInput -= 1f;
         }

@@ -1,0 +1,162 @@
+
+using UnityEngine;
+
+[ExecuteAlways]
+[DisallowMultipleComponent]
+[RequireComponent(typeof(Camera))]
+public class CraneOrbitCamera : MonoBehaviour
+{
+    [Header("Target")]
+    [Tooltip("球面カメラの回転中心")]
+    [SerializeField] private Transform orbitCenter;
+
+    [Header("Orbit Settings")]
+    [SerializeField, Min(0.01f)]
+    private float radius = 10f;
+
+    [SerializeField, Min(0f)]
+    private float horizontalSpeed = 60f;
+
+    [SerializeField, Min(0f)]
+    private float verticalSpeed = 45f;
+
+    [Header("Initial Angles")]
+    [SerializeField] private float initialYaw = 0f;
+    [SerializeField] private float initialPitch = 20f;
+
+    [Header("Horizontal Limits")]
+    [Tooltip("初期水平角度からの回転範囲の下限")]
+    [SerializeField, Range(-180f, 0f)]
+    private float minYawOffset = -60f;
+
+    [Tooltip("初期水平角度からの回転範囲の上限")]
+    [SerializeField, Range(0f, 180f)]
+    private float maxYawOffset = 60f;
+
+    [Header("Vertical Limits")]
+    [SerializeField, Range(-89f, 89f)]
+    private float minPitch = -10f;
+
+    [SerializeField, Range(-89f, 89f)]
+    private float maxPitch = 75f;
+
+    [Header("Keyboard Input")]
+    [SerializeField] private bool keyboardEnabled = true;
+
+    [SerializeField] private KeyCode leftKey = KeyCode.LeftArrow;
+    [SerializeField] private KeyCode rightKey = KeyCode.RightArrow;
+    [SerializeField] private KeyCode upKey = KeyCode.UpArrow;
+    [SerializeField] private KeyCode downKey = KeyCode.DownArrow;
+    [SerializeField] private KeyCode resetKey = KeyCode.P;
+
+    private float yaw;
+    private float pitch;
+
+    private void Start()
+    {
+        ResetView();
+    }
+
+    private void Update()
+    {
+        if (!Application.isPlaying) return;
+
+        if (!keyboardEnabled) return;
+
+        if (Input.GetKeyDown(resetKey))
+        {
+            ResetView();
+            return;
+        }
+
+        float horizontal =
+            (Input.GetKey(rightKey) ? 1f : 0f)
+            - (Input.GetKey(leftKey) ? 1f : 0f);
+
+        float vertical =
+            (Input.GetKey(upKey) ? 1f : 0f)
+            - (Input.GetKey(downKey) ? 1f : 0f);
+
+        Orbit(horizontal, vertical);
+    }
+
+    // 外部のコントローラ入力からも呼び出せる。
+    public void Orbit(float horizontal, float vertical)
+    {
+        yaw -= horizontal * horizontalSpeed * Time.deltaTime;
+
+        yaw = Mathf.Clamp(
+            yaw,
+            initialYaw + minYawOffset,
+            initialYaw + maxYawOffset
+        );
+
+        pitch += vertical * verticalSpeed * Time.deltaTime;
+
+        pitch = Mathf.Clamp(
+            pitch,
+            minPitch,
+            maxPitch
+        );
+    }
+
+    public void ResetView()
+    {
+        yaw = initialYaw;
+
+        pitch = Mathf.Clamp(
+            initialPitch,
+            minPitch,
+            maxPitch
+        );
+
+        ApplyCameraPosition();
+    }
+
+    private void LateUpdate()
+    {
+        if (!Application.isPlaying)
+        {
+            ResetView();
+            return;
+        }
+
+        ApplyCameraPosition();
+    }
+
+    private void ApplyCameraPosition()
+    {
+        if (orbitCenter == null) return;
+
+        float yawRad = yaw * Mathf.Deg2Rad;
+        float pitchRad = pitch * Mathf.Deg2Rad;
+
+        Vector3 offset = new Vector3(
+            Mathf.Sin(yawRad) * Mathf.Cos(pitchRad),
+            Mathf.Sin(pitchRad),
+            Mathf.Cos(yawRad) * Mathf.Cos(pitchRad)
+        ) * radius;
+
+        transform.position =
+            orbitCenter.position + offset;
+
+        transform.LookAt(
+            orbitCenter.position,
+            Vector3.up
+        );
+    }
+
+    // キーボード操作の有効・無効を外部から変更する。
+    public void SetKeyboardEnabled(bool value)
+    {
+        keyboardEnabled = value;
+    }
+
+    private void OnValidate()
+    {
+        radius = Mathf.Max(0.01f, radius);
+
+        if (minPitch > maxPitch)
+            minPitch = maxPitch;
+    }
+}
