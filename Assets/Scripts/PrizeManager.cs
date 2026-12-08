@@ -1,26 +1,25 @@
-
+using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
 public class PrizeManager : MonoBehaviour
 {
     [Header("Prizes")]
-    [Tooltip("ゲームで使用するすべての景品")]
     [SerializeField] private Rigidbody[] prizes;
 
     [Header("Spawn Points")]
-    [Tooltip("景品を配置できる候補地点")]
     [SerializeField] private Transform[] spawnPoints;
 
-    [Header("Random Settings")]
-    [Tooltip("ゲーム開始時にも景品をランダム配置する")]
-    [SerializeField] private bool randomizeOnStart = true;
+    [Header("Prize Selection")]
+    [SerializeField, Min(1)] private int prizeCount = 5;
+    [SerializeField] private bool randomizePrizeSelection = true;
+    [SerializeField, Min(0)] private int testStartIndex = 0;
 
-    [Tooltip("配置時に景品のY軸方向の向きもランダムにする")]
+    [Header("Random Settings")]
+    [SerializeField] private bool randomizeOnStart = true;
     [SerializeField] private bool randomizeYRotation = true;
 
     [Header("Initial Pose Settings")]
-    [Tooltip("初期落下時に景品の回転を制限する")]
     [SerializeField] private bool freezeInitialRotation = false;
 
     private Transform[] originalParents;
@@ -30,6 +29,11 @@ public class PrizeManager : MonoBehaviour
     private bool[] originalUseGravity;
     private bool[] originalIsKinematic;
     private bool[] originalDetectCollisions;
+
+    private bool prizesVisible = true;
+
+    private readonly HashSet<Rigidbody> selectedPrizes
+        = new HashSet<Rigidbody>();
 
     private void Awake()
     {
@@ -44,18 +48,19 @@ public class PrizeManager : MonoBehaviour
         }
     }
 
-    // 景品の表示・非表示を切り替える。
     public void SetPrizesActive(bool active)
     {
+        prizesVisible = active;
+
         foreach (Rigidbody prize in prizes)
         {
             if (prize == null) continue;
 
-            prize.gameObject.SetActive(active);
+            prize.gameObject.SetActive(
+                active && selectedPrizes.Contains(prize));
         }
     }
 
-    // 難易度に応じて景品の設定を変更する。
     public void ApplyDifficulty(
         float prizeScale,
         bool freezeRotation)
@@ -73,7 +78,6 @@ public class PrizeManager : MonoBehaviour
         }
     }
 
-    // 景品ごとの元の親・大きさ・物理設定を保存する。
     private void SaveInitialPrizeSettings()
     {
         if (prizes == null) return;
@@ -104,83 +108,119 @@ public class PrizeManager : MonoBehaviour
         }
     }
 
-    // すべての景品を、重複しないランダムなSpawnPointへ再配置する。
     public void ResetAndRandomizePrizes()
     {
         if (prizes == null || prizes.Length == 0) return;
+        if (spawnPoints == null) return;
 
-        if (spawnPoints == null || spawnPoints.Length < prizes.Length)
-        {
-            Debug.LogWarning(
-                "SpawnPointの数が景品の数より少ないため、ランダム配置できません。"
-            );
-            return;
-        }
+        List<int> prizeOrder = new List<int>();
+        List<Transform> validPoints = new List<Transform>();
 
-        // SpawnPointの番号を作り、順番をランダムに並べ替える。
-        int[] pointOrder = new int[spawnPoints.Length];
+        HashSet<Rigidbody> registeredPrizes
+            = new HashSet<Rigidbody>();
 
-        for (int i = 0; i < pointOrder.Length; i++)
-        {
-            pointOrder[i] = i;
-        }
-
-        for (int i = pointOrder.Length - 1; i > 0; i--)
-        {
-            int randomIndex = Random.Range(0, i + 1);
-
-            int temp = pointOrder[i];
-            pointOrder[i] = pointOrder[randomIndex];
-            pointOrder[randomIndex] = temp;
-        }
-
-        // 各景品を別々のSpawnPointへ配置する。
+        // 有効な景品のみ登録する。
         for (int i = 0; i < prizes.Length; i++)
         {
+            if (prizes[i] != null &&
+                registeredPrizes.Add(prizes[i]))
+            {
+                prizeOrder.Add(i);
+            }
+        }
+
+        foreach (Transform point in spawnPoints)
+        {
+            if (point != null && !validPoints.Contains(point))
+            {
+                validPoints.Add(point);
+            }
+        }
+
+        int count = Mathf.Min(
+            prizeCount,
+            Mathf.Min(prizeOrder.Count, validPoints.Count));
+
+        if (count <= 0) return;
+
+        selectedPrizes.Clear();
+
+        // 景品の選択順序を決める。
+        if (randomizePrizeSelection)
+        {
+            Shuffle(prizeOrder);
+        }
+        else
+        {
+            int start = testStartIndex % prizeOrder.Count;
+
+            List<int> testOrder = new List<int>();
+
+            for (int i = 0; i < prizeOrder.Count; i++)
+            {
+                testOrder.Add(
+                    prizeOrder[(start + i) % prizeOrder.Count]);
+            }
+
+            prizeOrder = testOrder;
+        }
+
+        // 配置場所はランダムにする。
+        Shuffle(validPoints);
+
+        // 全景品を一旦非表示にして初期状態へ戻す。
+        foreach (int i in prizeOrder)
+        {
             Rigidbody prize = prizes[i];
-            if (prize == null) continue;
 
-            Transform spawnPoint = spawnPoints[pointOrder[i]];
-            if (spawnPoint == null) continue;
+            if (!prize.isKinematic)
+            {
+                prize.velocity = Vector3.zero;
+                prize.angularVelocity = Vector3.zero;
+            }
 
-            Transform prizeTransform = prize.transform;
-
-            // 再配置中に物理演算が干渉しないよう一時停止する。
-            prize.velocity = Vector3.zero;
-            prize.angularVelocity = Vector3.zero;
             prize.isKinematic = true;
             prize.detectCollisions = false;
             prize.useGravity = false;
 
-            // 結果画面に移動していた景品も元の親へ戻す。
+            prize.gameObject.SetActive(false);
+
+            Transform prizeTransform = prize.transform;
+
             prizeTransform.SetParent(originalParents[i], true);
             prizeTransform.localScale = originalLocalScales[i];
+            prizeTransform.rotation = originalWorldRotations[i];
+        }
 
-            prizeTransform.position = spawnPoint.position;
+        // 選択された景品だけを配置する。
+        for (int j = 0; j < count; j++)
+        {
+            int i = prizeOrder[j];
+
+            Rigidbody prize = prizes[i];
+            Transform prizeTransform = prize.transform;
+
+            prizeTransform.position = validPoints[j].position;
 
             if (randomizeYRotation)
             {
-                float randomY = Random.Range(0f, 360f);
-
                 prizeTransform.rotation =
-                    Quaternion.AngleAxis(randomY, Vector3.up)
+                    Quaternion.AngleAxis(
+                        Random.Range(0f, 360f),
+                        Vector3.up)
                     * originalWorldRotations[i];
             }
-            else
-            {
-                prizeTransform.rotation = originalWorldRotations[i];
-            }
+
+            selectedPrizes.Add(prize);
+
+            Debug.Log("出現景品：" + prize.name);
         }
 
-        Physics.SyncTransforms();
-
-        // 景品の物理演算を元の状態へ戻す。
-        for (int i = 0; i < prizes.Length; i++)
+        // 物理設定を復元する。
+        foreach (int i in prizeOrder)
         {
             Rigidbody prize = prizes[i];
-            if (prize == null) continue;
 
-            // 難易度に応じて初期姿勢の回転を制限する。
             prize.constraints = freezeInitialRotation
                 ? RigidbodyConstraints.FreezeRotation
                 : RigidbodyConstraints.None;
@@ -188,6 +228,25 @@ public class PrizeManager : MonoBehaviour
             prize.detectCollisions = originalDetectCollisions[i];
             prize.useGravity = originalUseGravity[i];
             prize.isKinematic = originalIsKinematic[i];
+
+            prize.gameObject.SetActive(
+                prizesVisible && selectedPrizes.Contains(prize));
+        }
+
+        Physics.SyncTransforms();
+
+        Debug.Log("出現景品数：" + count);
+    }
+
+    private static void Shuffle<T>(List<T> list)
+    {
+        for (int i = list.Count - 1; i > 0; i--)
+        {
+            int j = Random.Range(0, i + 1);
+
+            T temp = list[i];
+            list[i] = list[j];
+            list[j] = temp;
         }
     }
 }
