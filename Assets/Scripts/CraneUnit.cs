@@ -129,6 +129,79 @@ public class CraneUnit : MonoBehaviour
     // UI表示用に現在の残り時間を取得できるようにする。
     public float RemainingPlayTime => remainingPlayTime;
 
+    private bool sharedGameManaged;
+
+    public bool SharedResultComplete =>
+        state == CraneState.ResultComplete;
+
+    public bool SharedAwaitingDescent =>
+        state == CraneState.Idle;
+
+    public Rigidbody SharedDetectedPrize => detectedPrize;
+
+    public string SharedStatus => state.ToString();
+
+    public float StandaloneTimeLimit => playTimeLimit;
+
+    public void UseSharedGame()
+    {
+        sharedGameManaged = true;
+        waitForDifficultySelection = true;
+    }
+
+    public void PrepareSharedPlay(float minimumY)
+    {
+        if (!sharedGameManaged) return;
+
+        if (resultDisplay != null)
+            resultDisplay.HideAll();
+
+        if (prizeExitDetector != null)
+            prizeExitDetector.ResetDetection();
+
+        if (prizeResultPresenter != null)
+            prizeResultPresenter.RestorePrizeLayer();
+
+        if (detectedPrize != null)
+            detectedPrize.gameObject.SetActive(false);
+
+        detectedPrize = null;
+        minY = minimumY;
+        stateTimer = 0f;
+        state = CraneState.WaitingForDifficulty;
+        remainingPlayTime = playTimeLimit;
+        playTimerRunning = false;
+    }
+
+    public void PrepareNextSharedPlay()
+    {
+        PrepareSharedPlay(minY);
+    }
+
+    public void StartSharedPlay(float seconds)
+    {
+        if (!sharedGameManaged ||
+            state != CraneState.WaitingForDifficulty)
+            return;
+
+        remainingPlayTime = Mathf.Max(0f, seconds);
+        state = CraneState.Idle;
+        playTimerRunning = false;
+    }
+
+    public void SetSharedRemainingTime(float seconds)
+    {
+        if (!sharedGameManaged) return;
+
+        remainingPlayTime = Mathf.Max(0f, seconds);
+
+        if (remainingPlayTime <= 0f &&
+            state == CraneState.Idle)
+        {
+            BeginDescending();
+        }
+    }
+
     // 結果画面の案内に使う、現在の入力モードの再開キー。
     public KeyCode NextGameKey { private get; set; } = KeyCode.Space;
 
@@ -168,6 +241,8 @@ public class CraneUnit : MonoBehaviour
     // の自動動作を状態に応じて実行する。
     private void Update()
     {
+        if (sharedGameManaged) return;
+
         if (!playTimerRunning) return;
         if (state != CraneState.Idle) return;
 
@@ -714,7 +789,8 @@ public class CraneUnit : MonoBehaviour
                     // クレーンが初期位置へ戻ったら次ゲームへの案内を表示する。
                     if (resultDisplay != null)
                     {
-                        resultDisplay.ShowNextGamePrompt(NextGameKey);
+                        if (!sharedGameManaged)
+                            resultDisplay.ShowNextGamePrompt(NextGameKey);
                     }
                 }
 
@@ -818,6 +894,8 @@ public class CraneUnit : MonoBehaviour
     // 入力元にかかわらず、結果表示と初期位置への復帰が完了したときだけ再開する。
     public void TryStartNextGame()
     {
+        if (sharedGameManaged) return;
+
         if (state != CraneState.ResultComplete) return;
 
         StartNextGame();

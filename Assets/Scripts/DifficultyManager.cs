@@ -45,6 +45,23 @@ public class DifficultyManager : MonoBehaviour
         }
     }
 
+    public void PrepareSharedDifficulty(bool easy)
+    {
+        crane.PrepareSharedPlay(
+            easy ? easyMinY : normalMinY);
+
+        prizeManager.ApplyDifficulty(
+            easy ? easyPrizeScale : normalPrizeScale,
+            easy);
+
+        clawScaleRoot.localScale =
+            Vector3.one *
+            (easy ? easyClawScale : normalClawScale);
+
+        prizeManager.SetPrizesActive(true);
+        prizeManager.ResetAndRandomizePrizes();
+    }
+
     // EASYを選択する。
     public void SelectEasy()
     {

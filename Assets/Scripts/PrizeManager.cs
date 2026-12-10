@@ -48,6 +48,29 @@ public class PrizeManager : MonoBehaviour
         }
     }
 
+    public bool AreActivePrizesSettled(
+        float linearLimit, float angularLimit)
+    {
+        foreach (Rigidbody prize in prizes)
+        {
+            if (prize == null ||
+                !prize.gameObject.activeInHierarchy ||
+                prize.isKinematic)
+                continue;
+
+            if (!prize.IsSleeping() &&
+                (prize.velocity.sqrMagnitude >
+                    linearLimit * linearLimit ||
+                 prize.angularVelocity.sqrMagnitude >
+                    angularLimit * angularLimit))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public void SetPrizesActive(bool active)
     {
         prizesVisible = active;
