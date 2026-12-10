@@ -1,3 +1,5 @@
+
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor;
 
@@ -10,7 +12,8 @@ public static class ShapePrizeBuilder
     {
         Box,
         Capsule,
-        BowlingPin
+        BowlingPin,
+        Tetrahedron
     }
 
     [MenuItem("Tools/Prize/Create Box Prizes")]
@@ -29,6 +32,12 @@ public static class ShapePrizeBuilder
     private static void CreatePin()
     {
         Build(Shape.BowlingPin, 1.2f);
+    }
+
+    [MenuItem("Tools/Prize/Create Tetrahedron Prizes")]
+    private static void CreateTetrahedrons()
+    {
+        Build(Shape.Tetrahedron, 0.9f);
     }
 
     private static void Build(Shape shape, float normalSize)
@@ -122,8 +131,11 @@ public static class ShapePrizeBuilder
                 rb.mass = 1f;
                 rb.useGravity = true;
                 rb.isKinematic = false;
+
                 rb.collisionDetectionMode =
-                    CollisionDetectionMode.ContinuousDynamic;
+                    shape == Shape.Tetrahedron
+                    ? CollisionDetectionMode.ContinuousSpeculative
+                    : CollisionDetectionMode.ContinuousDynamic;
 
                 GameObject colliderObject =
                     new GameObject(source.name + "_Collider");
@@ -154,6 +166,31 @@ public static class ShapePrizeBuilder
                         bounds.size[(axis + 2) % 3]) / 2f;
 
                     capsule.height = bounds.size[axis];
+                }
+                else if (shape == Shape.Tetrahedron)
+                {
+                    Mesh mesh = CreateTetrahedronMesh(
+                        model, colliderObject.transform);
+
+                    if (mesh == null)
+                    {
+                        Debug.LogError(
+                            "三角錐Colliderの生成失敗：" + prizeName);
+                        continue;
+                    }
+
+                    string meshPath =
+                        AssetDatabase.GenerateUniqueAssetPath(
+                            OutputFolder + "/" +
+                            prizeName + "_ColliderMesh.asset");
+
+                    AssetDatabase.CreateAsset(mesh, meshPath);
+
+                    MeshCollider meshCollider =
+                        colliderObject.AddComponent<MeshCollider>();
+
+                    meshCollider.convex = true;
+                    meshCollider.sharedMesh = mesh;
                 }
                 else
                 {
@@ -219,6 +256,188 @@ public static class ShapePrizeBuilder
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
+    }
+
+    private static Mesh CreateTetrahedronMesh(
+        GameObject model, Transform colliderTransform)
+    {
+        List<Vector3> points = new List<Vector3>();
+
+        // モデルを構成する全メッシュの頂点を取得。
+        foreach (MeshFilter filter in
+                 model.GetComponentsInChildren<MeshFilter>())
+        {
+            if (filter.sharedMesh == null)
+                continue;
+
+            foreach (Vector3 vertex in filter.sharedMesh.vertices)
+            {
+                Vector3 worldPoint =
+                    filter.transform.TransformPoint(vertex);
+
+                points.Add(
+                    colliderTransform.InverseTransformPoint(
+                        worldPoint));
+            }
+        }
+
+        if (points.Count < 4)
+            return null;
+
+        Bounds bounds = new Bounds(points[0], Vector3.zero);
+
+        foreach (Vector3 point in points)
+            bounds.Encapsulate(point);
+
+        Vector3[] corners = new Vector3[4];
+
+        float best = -1f;
+
+        // 1番目：中心から最も遠い頂点。
+        foreach (Vector3 point in points)
+        {
+            float d = (point - bounds.center).sqrMagnitude;
+
+            if (d > best)
+            {
+                best = d;
+                corners[0] = point;
+            }
+        }
+
+        best = -1f;
+
+        // 2番目：1番目から最も遠い頂点。
+        foreach (Vector3 point in points)
+        {
+            float d = (point - corners[0]).sqrMagnitude;
+
+            if (d > best)
+            {
+                best = d;
+                corners[1] = point;
+            }
+        }
+
+        Vector3 edge = corners[1] - corners[0];
+
+        if (edge.sqrMagnitude < 0.000001f)
+            return null;
+
+        best = -1f;
+
+        // 3番目：最初の2頂点を結ぶ直線から最も遠い頂点。
+        foreach (Vector3 point in points)
+        {
+            float d = Vector3.Cross(
+                edge.normalized,
+                point - corners[0]).sqrMagnitude;
+
+            if (d > best)
+            {
+                best = d;
+                corners[2] = point;
+            }
+        }
+
+        Vector3 normal = Vector3.Cross(
+            corners[1] - corners[0],
+            corners[2] - corners[0]);
+
+        if (normal.sqrMagnitude < 0.000001f)
+            return null;
+
+        normal.Normalize();
+
+        best = -1f;
+
+        // 4番目：最初の3頂点が作る平面から最も遠い頂点。
+        foreach (Vector3 point in points)
+        {
+            float d = Mathf.Abs(Vector3.Dot(
+                normal, point - corners[0]));
+
+            if (d > best)
+            {
+                best = d;
+                corners[3] = point;
+            }
+        }
+
+        if (best < 0.0001f)
+            return null;
+
+        Vector3 center =
+            (corners[0] + corners[1] +
+             corners[2] + corners[3]) / 4f;
+
+        int[] triangles =
+        {
+            0, 1, 2,
+            0, 3, 1,
+            0, 2, 3,
+            1, 3, 2
+        };
+
+        float expansion = 1f;
+
+        // 各面を外向きにそろえ、
+        // モデル全体を覆うための拡大率を算出。
+        for (int i = 0; i < triangles.Length; i += 3)
+        {
+            Vector3 a = corners[triangles[i]];
+            Vector3 b = corners[triangles[i + 1]];
+            Vector3 c = corners[triangles[i + 2]];
+
+            Vector3 faceNormal =
+                Vector3.Cross(b - a, c - a).normalized;
+
+            if (Vector3.Dot(faceNormal, center - a) > 0f)
+            {
+                int temp = triangles[i + 1];
+                triangles[i + 1] = triangles[i + 2];
+                triangles[i + 2] = temp;
+
+                faceNormal = -faceNormal;
+            }
+
+            float distance =
+                Vector3.Dot(faceNormal, a - center);
+
+            if (distance <= 0.000001f)
+                return null;
+
+            foreach (Vector3 point in points)
+            {
+                float ratio = Vector3.Dot(
+                    faceNormal, point - center) / distance;
+
+                expansion = Mathf.Max(expansion, ratio);
+            }
+        }
+
+        if (expansion > 1.08f)
+        {
+            Debug.LogWarning(
+                "三角錐Colliderが大きめです。形状を確認してください：" +
+                expansion.ToString("F3"));
+        }
+
+        for (int i = 0; i < corners.Length; i++)
+        {
+            corners[i] =
+                center + (corners[i] - center) * expansion;
+        }
+
+        Mesh mesh = new Mesh();
+        mesh.name = model.name + "_TetrahedronCollider";
+        mesh.vertices = corners;
+        mesh.triangles = triangles;
+
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+
+        return mesh;
     }
 
     private static Bounds GetBounds(GameObject model)
