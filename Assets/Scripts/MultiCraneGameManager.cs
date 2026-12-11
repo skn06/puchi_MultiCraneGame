@@ -378,6 +378,11 @@ public class MultiCraneGameManager : MonoBehaviour
 
     private void BeginPreparation()
     {
+        if (roundNumber == 1)
+        {
+            ClearPrizeSnapshots();
+        }
+
         SetPlayInput(false);
 
         remaining = playTimeLimit;
@@ -403,25 +408,182 @@ public class MultiCraneGameManager : MonoBehaviour
         SetPlayInput(true);
     }
 
+    private readonly List<Texture2D>[] prizeImages =
+    {
+        new List<Texture2D>(),
+        new List<Texture2D>()
+    };
+
+    private readonly int[] roundStartIndex = new int[2];
+    private readonly int[] roundGetCount = new int[2];
+
+    private int totalSuccessfulOperations = 0;
+
+    private void RecordPrize(int index, Rigidbody prize)
+    {
+        if (prize == null) return;
+
+        string prizeName =
+            prize.name.Replace("Prize_", "");
+
+        Texture2D image = null;
+
+        try
+        {
+            image = PrizeUiSnapshot.Capture(prize);
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning(
+                "Prize snapshot failed: " + e.Message
+            );
+        }
+
+        totals[index].Add(prizeName);
+        prizeImages[index].Add(image);
+
+        roundGetCount[index]++;
+    }
+
+    private void ClearPrizeSnapshots()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            foreach (Texture2D image in prizeImages[i])
+            {
+                if (image != null)
+                {
+                    Destroy(image);
+                }
+            }
+
+            prizeImages[i].Clear();
+
+            roundStartIndex[i] = 0;
+            roundGetCount[i] = 0;
+        }
+
+        totalSuccessfulOperations = 0;
+    }
+
+    private void OnDestroy()
+    {
+        ClearPrizeSnapshots();
+    }
+
     private void FinishRound()
     {
         SetPlayInput(false);
 
         for (int i = 0; i < 2; i++)
         {
-            Rigidbody prize = cranes[i].SharedDetectedPrize;
+            roundStartIndex[i] = totals[i].Count;
+            roundGetCount[i] = 0;
 
-            roundPrize[i] = prize != null
+            Rigidbody prize =
+                cranes[i].SharedDetectedPrize;
+
+            roundPrize[i] =
+                prize != null
                 ? prize.name.Replace("Prize_", "")
                 : null;
 
-            if (roundPrize[i] != null)
-                totals[i].Add(roundPrize[i]);
+            RecordPrize(i, prize);
+
+            if (roundGetCount[i] > 0)
+            {
+                totalSuccessfulOperations++;
+            }
         }
 
         phase = roundNumber < totalRounds
             ? Phase.RoundResult
             : Phase.FinalResult;
+    }
+
+    private void DrawPrizeGrid(
+        Rect area,
+        int index,
+        int start,
+        int count)
+    {
+        if (count <= 0) return;
+
+        int bestColumns = 1;
+        float bestSize = 0f;
+
+        for (int columns = 1; columns <= count; columns++)
+        {
+            int rows =
+                Mathf.CeilToInt((float)count / columns);
+
+            float size = Mathf.Min(
+                area.width / columns,
+                area.height / rows
+            );
+
+            if (size >= bestSize)
+            {
+                bestSize = size;
+                bestColumns = columns;
+            }
+        }
+
+        int rowCount =
+            Mathf.CeilToInt(
+                (float)count / bestColumns
+            );
+
+        float originY =
+            area.y + (area.height - rowCount * bestSize) / 2f;
+
+        for (int n = 0; n < count; n++)
+        {
+            int itemIndex = start + n;
+
+            if (itemIndex >= prizeImages[index].Count)
+                break;
+
+            int row = n / bestColumns;
+            int column = n % bestColumns;
+
+            int itemsInRow = Mathf.Min(
+                bestColumns,
+                count - row * bestColumns
+            );
+
+            float originX =
+                area.x
+                + (area.width - itemsInRow * bestSize) / 2f;
+
+            Rect itemRect = new Rect(
+                originX + column * bestSize + 2f,
+                originY + row * bestSize + 2f,
+                Mathf.Max(1f, bestSize - 4f),
+                Mathf.Max(1f, bestSize - 4f)
+            );
+
+            Texture2D image =
+                prizeImages[index][itemIndex];
+
+            if (image != null)
+            {
+                GUI.DrawTexture(
+                    itemRect,
+                    image,
+                    ScaleMode.ScaleToFit,
+                    true
+                );
+            }
+            else
+            {
+                GUI.Label(
+                    itemRect,
+                    totals[index][itemIndex],
+                    smallStyle
+                );
+            }
+        }
     }
 
     private void SetPlayInput(bool value)
@@ -647,81 +809,119 @@ public class MultiCraneGameManager : MonoBehaviour
 
     private void DrawPlay(float width, float height)
     {
-        float halfWidth = width / 2f;
-        float topHeight = 64f;
-        float bottomHeight = 66f;
-        float bottomY = height - bottomHeight;
+        float sideWidth = width * 0.36f;
+        float centerWidth = width * 0.28f;
 
-        // 上部バーを画面上端に固定。
-        Panel(new Rect(0, 0, width, topHeight));
-
-        GUI.Label(
-            new Rect(8, 2, width * 0.28f - 16, 60),
-            "PLAY " + roundNumber + " / " + totalRounds +
-            "\n" + (difficultyIndex == 0 ? "EASY" : "NORMAL"),
-            mainStyle);
-
-        GUI.Label(
-            new Rect(width * 0.28f, 2, width * 0.44f, 60),
-            "TIME " + Mathf.CeilToInt(remaining),
-            titleStyle);
-
-        GUI.Label(
-            new Rect(width * 0.72f, 2, width * 0.28f - 8, 60),
-            "TOTAL " + (totals[0].Count + totals[1].Count),
-            mainStyle);
-
-        // 下部バーを画面下端に固定。
+        // 左右の累計獲得景品
         for (int i = 0; i < 2; i++)
         {
-            float x = i * halfWidth;
+            float x = i == 0
+                ? 0f
+                : width - sideWidth;
 
-            Panel(new Rect(
-                x, bottomY, halfWidth, bottomHeight));
+            GUI.Label(
+                new Rect(x, 0f, sideWidth, 27f),
+                "TOTAL  " + totals[i].Count,
+                mainStyle
+            );
+
+            DrawPrizeGrid(
+                new Rect(
+                    x + 8f,
+                    27f,
+                    sideWidth - 16f,
+                    36f
+                ),
+                i,
+                0,
+                totals[i].Count
+            );
+        }
+
+        // 中央の制限時間
+        GUI.Label(
+            new Rect(
+                sideWidth,
+                0f,
+                centerWidth,
+                37f
+            ),
+            "TIME  " + Mathf.CeilToInt(remaining),
+            titleStyle
+        );
+
+        // プレイ回数・難易度
+        GUI.Label(
+            new Rect(
+                sideWidth,
+                37f,
+                centerWidth,
+                25f
+            ),
+            "PLAY " + roundNumber
+            + " / " + totalRounds
+            + "    "
+            + (difficultyIndex == 0 ? "EASY" : "NORMAL"),
+            smallStyle
+        );
+
+        // 下部の操作案内
+        for (int i = 0; i < 2; i++)
+        {
+            float x = i * width / 2f;
+            float w = width / 2f;
 
             GUI.Label(
                 new Rect(
-                    x + 8, bottomY + 2,
-                    halfWidth - 16, 28),
+                    x,
+                    height - 65f,
+                    w,
+                    30f
+                ),
                 "CRANE " + (i + 1),
-                mainStyle);
+                mainStyle
+            );
 
             GUI.Label(
                 new Rect(
-                    x + 8, bottomY + 30,
-                    halfWidth - 16, 32),
+                    x,
+                    height - 35f,
+                    w,
+                    30f
+                ),
                 i == 0
                     ? "WASD / E / TFGH / Q"
                     : "IJKL / O / Arrows / U",
-                smallStyle);
+                smallStyle
+            );
         }
 
-        // 準備・開始表示は画面中央に固定。
-        string center = "";
-
-        if (phase == Phase.Preparing)
-            center = "PREPARING...";
-        else if (phase == Phase.Ready)
-            center = "READY";
-        else if (startTextRemaining > 0f)
-            center = "START!";
+        // ゲーム開始時の表示
+        string center =
+            phase == Phase.Preparing
+            ? "PREPARING..."
+            : phase == Phase.Ready
+            ? "READY"
+            : startTextRemaining > 0f
+            ? "START!"
+            : "";
 
         if (center.Length > 0)
         {
-            float centerX = width / 2f;
-            float centerY = height / 2f;
+            Rect panel = new Rect(
+                (width - 340f) / 2f,
+                (height - 94f) / 2f,
+                340f,
+                94f
+            );
 
-            Panel(new Rect(
-                centerX - 170,
-                centerY - 47,
-                340, 94));
+            Panel(panel);
 
             GUI.Label(
-                new Rect(
-                    centerX - 165,
-                    centerY - 43,
-                    330, 86),
-                center, titleStyle);
+                panel,
+                center,
+                titleStyle
+            );
         }
     }
 
@@ -735,13 +935,11 @@ public class MultiCraneGameManager : MonoBehaviour
             new Rect(100, 127, 800, 56),
             final
                 ? "FINAL RESULT"
-                : "PLAY " + roundNumber +
-                    " / " + totalRounds + " RESULT",
-            titleStyle);
-
-        int success =
-            (roundPrize[0] != null ? 1 : 0) +
-            (roundPrize[1] != null ? 1 : 0);
+                : "PLAY " + roundNumber
+                    + " / " + totalRounds
+                    + " RESULT",
+            titleStyle
+        );
 
         for (int i = 0; i < 2; i++)
         {
@@ -749,40 +947,77 @@ public class MultiCraneGameManager : MonoBehaviour
 
             GUI.Label(
                 new Rect(x, 195, 265, 38),
-                "CRANE " + (i + 1), mainStyle);
+                "CRANE " + (i + 1),
+                mainStyle
+            );
 
-            GUI.Label(
-                new Rect(x, 236, 265, 150),
-                final
-                    ? (totals[i].Count == 0
-                        ? "No prize"
-                        : string.Join("\n", totals[i]))
-                    : (roundPrize[i] ?? "TRY AGAIN!"),
-                smallStyle);
+            int start = final
+                ? 0
+                : roundStartIndex[i];
+
+            int count = final
+                ? totals[i].Count
+                : roundGetCount[i];
+
+            if (count > 0)
+            {
+                DrawPrizeGrid(
+                    new Rect(x, 236, 265, 150),
+                    i,
+                    start,
+                    count
+                );
+            }
+            else
+            {
+                GUI.Label(
+                    new Rect(x, 236, 265, 150),
+                    final ? "No prize" : "TRY AGAIN!",
+                    smallStyle
+                );
+            }
 
             GUI.Label(
                 new Rect(x, 386, 265, 38),
-                "TOTAL " + totals[i].Count, mainStyle);
+                "TOTAL  " + totals[i].Count,
+                mainStyle
+            );
         }
 
-        GUI.Label(
-            new Rect(380, 205, 240, 45),
-            final ? "TOTAL SUCCESS" : "SUCCESS",
-            mainStyle);
+        int totalGet =
+            totals[0].Count + totals[1].Count;
 
         GUI.Label(
-            new Rect(380, 260, 240, 75),
-            final
-                ? (totals[0].Count + totals[1].Count) +
-                    " / " + (totalRounds * 2)
-                : success + " / 2",
-            titleStyle);
+            new Rect(380, 205, 240, 35),
+            "TOTAL GET",
+            mainStyle
+        );
+
+        GUI.Label(
+            new Rect(380, 240, 240, 65),
+            totalGet.ToString(),
+            titleStyle
+        );
+
+        GUI.Label(
+            new Rect(380, 315, 240, 35),
+            "SUCCESS",
+            mainStyle
+        );
+
+        GUI.Label(
+            new Rect(380, 350, 240, 55),
+            totalSuccessfulOperations
+                + " / " + (roundNumber * 2),
+            titleStyle
+        );
 
         GUI.Label(
             new Rect(110, 438, 780, 36),
             final
                 ? "Space / Red: back to settings"
                 : "Space / Red: next play",
-            smallStyle);
+            smallStyle
+        );
     }
 }
