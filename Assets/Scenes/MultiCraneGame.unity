@@ -644,9 +644,9 @@ Camera:
   m_NormalizedViewPortRect:
     serializedVersion: 2
     x: 0.5
-    y: 0.09346099
+    y: 0.11
     width: 0.5
-    height: 0.76493144
+    height: 0.72333336
   near clip plane: 0.3
   far clip plane: 1000
   field of view: 55
@@ -2742,6 +2742,18 @@ PrefabInstance:
       propertyPath: liftToggleKey
       value: 111
       objectReference: {fileID: 0}
+    - target: {fileID: 4139943412416798125, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
+      propertyPath: joyStickVertical
+      value: JoyStick3Vertical
+      objectReference: {fileID: 0}
+    - target: {fileID: 4139943412416798125, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
+      propertyPath: joyStickHorizontal
+      value: JoyStick3Horizontal
+      objectReference: {fileID: 0}
+    - target: {fileID: 4139943412416798125, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
+      propertyPath: joystickLiftToggleButton
+      value: JoyStick3RedButton
+      objectReference: {fileID: 0}
     - target: {fileID: 4422718871209866808, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: m_RootOrder
       value: -1
@@ -2989,9 +3001,9 @@ Camera:
   m_NormalizedViewPortRect:
     serializedVersion: 2
     x: 0
-    y: 0.09346099
+    y: 0.11
     width: 0.5
-    height: 0.76493144
+    height: 0.72333336
   near clip plane: 0.3
   far clip plane: 1000
   field of view: 55
@@ -3081,6 +3093,7 @@ MonoBehaviour:
   playTopBarHeight: 100
   centerDividerWidth: 5
   operationFrameWidth: 6
+  operationFrameHoldTime: 0.3
   operationFrameColor: {r: 0, g: 1, b: 0, a: 1}
   prizeThumbnailHeight: 110
   prizeThumbnailSpacing: -10
