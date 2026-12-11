@@ -53,6 +53,7 @@ public class CraneOrbitCamera : MonoBehaviour
     [SerializeField] private bool joystickEnabled;
     [SerializeField] private string joystickHorizontalAxis;
     [SerializeField] private string joystickVerticalAxis;
+    [SerializeField] private string joystickResetButton;
 
     private CraneOperationManager inputSource;
     private float yaw;
@@ -72,7 +73,12 @@ public class CraneOrbitCamera : MonoBehaviour
         bool readJoystick = joystickEnabled &&
             (inputSource == null || (inputSource.isActiveAndEnabled && usesJoystick));
 
-        if (readKeyboard && Input.GetKeyDown(resetKey))
+        bool keyboardReset = readKeyboard && Input.GetKeyDown(resetKey);
+        bool joystickReset = readJoystick &&
+            !string.IsNullOrWhiteSpace(joystickResetButton) &&
+            Input.GetButtonDown(joystickResetButton);
+
+        if (keyboardReset || joystickReset)
         {
             ResetView();
             return;

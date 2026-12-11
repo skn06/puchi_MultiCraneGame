@@ -611,6 +611,7 @@ MonoBehaviour:
   joystickEnabled: 1
   joystickHorizontalAxis: JoyStick3MiniHorizontal
   joystickVerticalAxis: JoyStick3MiniVertical
+  joystickResetButton: JoyStick3BlackButton
 --- !u!81 &377411278
 AudioListener:
   m_ObjectHideFlags: 0
@@ -2979,6 +2980,7 @@ MonoBehaviour:
   joystickEnabled: 1
   joystickHorizontalAxis: JoyStick2MiniHorizontal
   joystickVerticalAxis: JoyStick2MiniVertical
+  joystickResetButton: JoyStick2BlackButton
 --- !u!81 &1498824226
 AudioListener:
   m_ObjectHideFlags: 0
