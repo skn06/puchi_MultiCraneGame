@@ -16,6 +16,8 @@ public class CraneOperationManager : MonoBehaviour
     [SerializeField] private InputMode inputMode = InputMode.Keyboard;
     [SerializeField, Range(0f, 1f)] private float deadZone = 0.1f;
 
+    public bool UsesJoystick => inputMode == InputMode.Joystick;
+
     [Header("Keyboard Movement")]
     [Tooltip("前後方向の+Zへ移動するキー")]
     [SerializeField] private KeyCode forwardKey = KeyCode.E;

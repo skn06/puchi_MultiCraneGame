@@ -173,6 +173,7 @@ public class MultiCraneGameManager : MonoBehaviour
 
         for (int i = 0; i < 2; i++)
         {
+            cameras[i].SetInputSource(controllers[i]);
             cranes[i].UseSharedGame();
 
             difficulties[i].enabled = false;

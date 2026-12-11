@@ -54,6 +54,7 @@ public class CraneOrbitCamera : MonoBehaviour
     [SerializeField] private string joystickHorizontalAxis;
     [SerializeField] private string joystickVerticalAxis;
 
+    private CraneOperationManager inputSource;
     private float yaw;
     private float pitch;
 
@@ -66,7 +67,12 @@ public class CraneOrbitCamera : MonoBehaviour
     {
         if (!Application.isPlaying) return;
 
-        if (keyboardEnabled && Input.GetKeyDown(resetKey))
+        bool usesJoystick = inputSource != null && inputSource.UsesJoystick;
+        bool readKeyboard = keyboardEnabled && !usesJoystick;
+        bool readJoystick = joystickEnabled &&
+            (inputSource == null || (inputSource.isActiveAndEnabled && usesJoystick));
+
+        if (readKeyboard && Input.GetKeyDown(resetKey))
         {
             ResetView();
             return;
@@ -75,7 +81,7 @@ public class CraneOrbitCamera : MonoBehaviour
         float horizontal = 0f;
         float vertical = 0f;
 
-        if (keyboardEnabled)
+        if (readKeyboard)
         {
             horizontal = (Input.GetKey(rightKey) ? 1f : 0f)
                 - (Input.GetKey(leftKey) ? 1f : 0f);
@@ -83,7 +89,7 @@ public class CraneOrbitCamera : MonoBehaviour
                 - (Input.GetKey(downKey) ? 1f : 0f);
         }
 
-        if (joystickEnabled)
+        if (readJoystick)
         {
             if (!string.IsNullOrWhiteSpace(joystickHorizontalAxis))
                 horizontal += Input.GetAxisRaw(joystickHorizontalAxis);
@@ -159,6 +165,11 @@ public class CraneOrbitCamera : MonoBehaviour
             orbitCenter.position,
             Vector3.up
         );
+    }
+
+    public void SetInputSource(CraneOperationManager controller)
+    {
+        inputSource = controller;
     }
 
     // キーボード操作の有効・無効を外部から変更する。
