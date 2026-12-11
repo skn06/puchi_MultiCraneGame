@@ -310,7 +310,7 @@ InputManager:
     axis: 5
     joyNum: 2
   - serializedVersion: 3
-    m_Name: JoyStick1LeftHorizontal
+    m_Name: JoyStick3MiniHorizontal
     descriptiveName: 
     descriptiveNegativeName: 
     negativeButton: 
@@ -323,8 +323,8 @@ InputManager:
     snap: 0
     invert: 0
     type: 2
-    axis: 0
-    joyNum: 1
+    axis: 4
+    joyNum: 2
   - serializedVersion: 3
     m_Name: JoyStick1LeftVertical
     descriptiveName: 

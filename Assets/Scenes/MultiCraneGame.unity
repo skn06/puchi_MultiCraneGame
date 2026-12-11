@@ -218,7 +218,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   moveSpeed: 5
   mouseSensitivity: 2
-  joystickEnabled: 0
+  joystickEnabled: 1
   joystickRotationSpeed: 60
   panSensitivity: 40
 --- !u!81 &132535511
@@ -1144,7 +1144,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   moveSpeed: 5
   mouseSensitivity: 2
-  joystickEnabled: 0
+  joystickEnabled: 1
   joystickRotationSpeed: 60
   panSensitivity: 40
 --- !u!81 &622769579
