@@ -2726,6 +2726,10 @@ PrefabInstance:
       value: -1
       objectReference: {fileID: 0}
     - target: {fileID: 4139943412416798125, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
+      propertyPath: inputMode
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4139943412416798125, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: forwardKey
       value: 107
       objectReference: {fileID: 0}
@@ -3639,6 +3643,10 @@ PrefabInstance:
     - target: {fileID: 925011391095385807, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: m_Name
       value: CraneStation1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4139943412416798125, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
+      propertyPath: inputMode
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4139943412416798125, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: invertHorizontal
