@@ -608,6 +608,9 @@ MonoBehaviour:
   upKey: 273
   downKey: 274
   resetKey: 117
+  joystickEnabled: 1
+  joystickHorizontalAxis: JoyStick3MiniHorizontal
+  joystickVerticalAxis: JoyStick3MiniVertical
 --- !u!81 &377411278
 AudioListener:
   m_ObjectHideFlags: 0
@@ -2965,6 +2968,9 @@ MonoBehaviour:
   upKey: 116
   downKey: 103
   resetKey: 113
+  joystickEnabled: 1
+  joystickHorizontalAxis: JoyStick2MiniHorizontal
+  joystickVerticalAxis: JoyStick2MiniVertical
 --- !u!81 &1498824226
 AudioListener:
   m_ObjectHideFlags: 0

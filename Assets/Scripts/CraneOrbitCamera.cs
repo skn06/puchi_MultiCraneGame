@@ -49,6 +49,11 @@ public class CraneOrbitCamera : MonoBehaviour
     [SerializeField] private KeyCode downKey = KeyCode.DownArrow;
     [SerializeField] private KeyCode resetKey = KeyCode.P;
 
+    [Header("Joystick Input")]
+    [SerializeField] private bool joystickEnabled;
+    [SerializeField] private string joystickHorizontalAxis;
+    [SerializeField] private string joystickVerticalAxis;
+
     private float yaw;
     private float pitch;
 
@@ -61,23 +66,33 @@ public class CraneOrbitCamera : MonoBehaviour
     {
         if (!Application.isPlaying) return;
 
-        if (!keyboardEnabled) return;
-
-        if (Input.GetKeyDown(resetKey))
+        if (keyboardEnabled && Input.GetKeyDown(resetKey))
         {
             ResetView();
             return;
         }
 
-        float horizontal =
-            (Input.GetKey(rightKey) ? 1f : 0f)
-            - (Input.GetKey(leftKey) ? 1f : 0f);
+        float horizontal = 0f;
+        float vertical = 0f;
 
-        float vertical =
-            (Input.GetKey(upKey) ? 1f : 0f)
-            - (Input.GetKey(downKey) ? 1f : 0f);
+        if (keyboardEnabled)
+        {
+            horizontal = (Input.GetKey(rightKey) ? 1f : 0f)
+                - (Input.GetKey(leftKey) ? 1f : 0f);
+            vertical = (Input.GetKey(upKey) ? 1f : 0f)
+                - (Input.GetKey(downKey) ? 1f : 0f);
+        }
 
-        Orbit(horizontal, vertical);
+        if (joystickEnabled)
+        {
+            if (!string.IsNullOrWhiteSpace(joystickHorizontalAxis))
+                horizontal += Input.GetAxisRaw(joystickHorizontalAxis);
+
+            if (!string.IsNullOrWhiteSpace(joystickVerticalAxis))
+                vertical += Input.GetAxisRaw(joystickVerticalAxis);
+        }
+
+        Orbit(Mathf.Clamp(horizontal, -1f, 1f), Mathf.Clamp(vertical, -1f, 1f));
     }
 
     // 外部のコントローラ入力からも呼び出せる。
