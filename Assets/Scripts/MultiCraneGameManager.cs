@@ -760,6 +760,9 @@ public class MultiCraneGameManager : MonoBehaviour
         if (controllerOperationActive[index])
             return true;
 
+        if (controllers[index].UsesJoystick)
+            return controllers[index].HasJoystickInput() || cameras[index].HasJoystickInput();
+
         if (index == 0)
         {
             return Input.GetKey(KeyCode.W)

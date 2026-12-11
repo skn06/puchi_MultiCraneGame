@@ -70,8 +70,7 @@ public class CraneOrbitCamera : MonoBehaviour
 
         bool usesJoystick = inputSource != null && inputSource.UsesJoystick;
         bool readKeyboard = keyboardEnabled && !usesJoystick;
-        bool readJoystick = joystickEnabled &&
-            (inputSource == null || (inputSource.isActiveAndEnabled && usesJoystick));
+        bool readJoystick = CanReadJoystick;
 
         bool keyboardReset = readKeyboard && Input.GetKeyDown(resetKey);
         bool joystickReset = readJoystick &&
@@ -97,14 +96,27 @@ public class CraneOrbitCamera : MonoBehaviour
 
         if (readJoystick)
         {
-            if (!string.IsNullOrWhiteSpace(joystickHorizontalAxis))
-                horizontal += Input.GetAxisRaw(joystickHorizontalAxis);
-
-            if (!string.IsNullOrWhiteSpace(joystickVerticalAxis))
-                vertical += Input.GetAxisRaw(joystickVerticalAxis);
+            horizontal += ReadJoystickAxis(joystickHorizontalAxis);
+            vertical += ReadJoystickAxis(joystickVerticalAxis);
         }
 
         Orbit(Mathf.Clamp(horizontal, -1f, 1f), Mathf.Clamp(vertical, -1f, 1f));
+    }
+
+    private bool CanReadJoystick => isActiveAndEnabled && joystickEnabled &&
+        (inputSource == null || (inputSource.isActiveAndEnabled && inputSource.UsesJoystick));
+
+    public bool HasJoystickInput()
+    {
+        return CanReadJoystick &&
+            (ReadJoystickAxis(joystickHorizontalAxis) != 0f ||
+             ReadJoystickAxis(joystickVerticalAxis) != 0f ||
+             (!string.IsNullOrWhiteSpace(joystickResetButton) && Input.GetButton(joystickResetButton)));
+    }
+
+    private static float ReadJoystickAxis(string axisName)
+    {
+        return string.IsNullOrWhiteSpace(axisName) ? 0f : Input.GetAxisRaw(axisName);
     }
 
     // 外部のコントローラ入力からも呼び出せる。

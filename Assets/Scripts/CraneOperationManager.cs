@@ -106,6 +106,20 @@ public class CraneOperationManager : MonoBehaviour
         return !string.IsNullOrWhiteSpace(buttonName) && Input.GetButtonDown(buttonName);
     }
 
+    public bool HasJoystickInput()
+    {
+        return isActiveAndEnabled && crane != null && crane.isActiveAndEnabled &&
+            (ReadJoystickAxis(joyStickVertical, invertVertical) != 0f ||
+             ReadJoystickAxis(joyStickHorizontal, invertHorizontal) != 0f ||
+             IsJoystickButtonHeld(joystickLiftToggleButton) ||
+             IsJoystickButtonHeld(joystickClawToggleButton));
+    }
+
+    private static bool IsJoystickButtonHeld(string buttonName)
+    {
+        return !string.IsNullOrWhiteSpace(buttonName) && Input.GetButton(buttonName);
+    }
+
     private void FixedUpdate()
     {
         if (crane == null || !crane.isActiveAndEnabled) return;
