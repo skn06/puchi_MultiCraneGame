@@ -1,7 +1,7 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 
+[ExecuteAlways]
 [DisallowMultipleComponent]
 public class MultiCraneGameManager : MonoBehaviour
 {
@@ -62,13 +62,58 @@ public class MultiCraneGameManager : MonoBehaviour
     private float readyElapsed;
     private float startTextRemaining;
 
-    private GUIStyle titleStyle;
-    private GUIStyle mainStyle;
-    private GUIStyle smallStyle;
-    private GUIStyle selectedStyle;
+    [Header("Play UI Settings")]
+
+    [SerializeField, Range(64f, 240f)]
+    private float playTopBarHeight = 120f;
+
+    [SerializeField, Range(16f, 210f)]
+    private float prizeThumbnailHeight = 90f;
+
+    [SerializeField, Range(-60f, 100f)]
+    private float prizeThumbnailSpacing = 0f;
+
+    [Header("Prize UI Position")]
+
+    [SerializeField]
+    private Vector2 leftGroupOffset = Vector2.zero;
+
+    [SerializeField]
+    private Vector2 rightGroupOffset = Vector2.zero;
+
+    [SerializeField]
+    private float totalLabelY = 0f;
+
+    [SerializeField, Range(10, 60)]
+    private int totalFontSize = 22;
+
+    [SerializeField]
+    private float prizeThumbnailY = 27f;
+
+    [Header("Center UI Settings")]
+
+    [SerializeField]
+    private float timerY = 0f;
+
+    [SerializeField, Range(10, 100)]
+    private int timerFontSize = 34;
+
+    [SerializeField]
+    private float playInfoY = 37f;
+
+    [SerializeField, Range(10, 60)]
+    private int playInfoFontSize = 16;
+
+    [System.NonSerialized] private GUIStyle titleStyle;
+    [System.NonSerialized] private GUIStyle mainStyle;
+    [System.NonSerialized] private GUIStyle smallStyle;
+    [System.NonSerialized] private GUIStyle selectedStyle;
+    [System.NonSerialized] private GUIStyle failureStyle;
 
     private void Awake()
     {
+        if (!Application.IsPlaying(gameObject)) return;
+
         for (int i = 0; i < 2; i++)
         {
             string n = (i + 1).ToString();
@@ -144,6 +189,8 @@ public class MultiCraneGameManager : MonoBehaviour
 
     private void Start()
     {
+        if (!Application.IsPlaying(gameObject)) return;
+
         remaining = playTimeLimit;
 
         foreach (PrizeManager manager in prizeManagers)
@@ -152,6 +199,12 @@ public class MultiCraneGameManager : MonoBehaviour
 
     private void Update()
     {
+        if (!Application.IsPlaying(gameObject))
+        {
+            UpdateCameraRects();
+            return;
+        }
+
         switch (phase)
         {
             case Phase.Menu:
@@ -249,7 +302,7 @@ public class MultiCraneGameManager : MonoBehaviour
     // 設定項目・選択肢の変更。
     public void MoveMenu(int horizontal, int vertical)
     {
-        if (phase != Phase.Menu) return;
+        if (!Application.IsPlaying(gameObject) || phase != Phase.Menu) return;
 
         if (vertical != 0)
         {
@@ -277,7 +330,7 @@ public class MultiCraneGameManager : MonoBehaviour
 
     public void SelectDifficulty(int index)
     {
-        if (phase != Phase.Menu) return;
+        if (!Application.IsPlaying(gameObject) || phase != Phase.Menu) return;
 
         difficultyIndex = Mathf.Clamp(index, 0, 1);
     }
@@ -285,6 +338,7 @@ public class MultiCraneGameManager : MonoBehaviour
     // 赤ボタン相当：状態に応じて決定・次プレイ。
     public void Confirm()
     {
+        if (!Application.IsPlaying(gameObject)) return;
         if (lastConfirmFrame == Time.frameCount)
             return;
 
@@ -341,7 +395,8 @@ public class MultiCraneGameManager : MonoBehaviour
 
     private bool CanOperate(int index)
     {
-        return InPlay && index >= 0 && index < 2;
+        return Application.IsPlaying(gameObject) &&
+            InPlay && index >= 0 && index < 2;
     }
 
     // FixedUpdateから呼び出す。
@@ -414,6 +469,13 @@ public class MultiCraneGameManager : MonoBehaviour
         new List<Texture2D>()
     };
 
+    // 取得画像と同じ順序。null は失敗した操作、非null は景品名。
+    private readonly List<string>[] prizeHistoryNames =
+    {
+        new List<string>(),
+        new List<string>()
+    };
+
     private readonly int[] roundStartIndex = new int[2];
     private readonly int[] roundGetCount = new int[2];
 
@@ -421,7 +483,12 @@ public class MultiCraneGameManager : MonoBehaviour
 
     private void RecordPrize(int index, Rigidbody prize)
     {
-        if (prize == null) return;
+        if (prize == null)
+        {
+            prizeImages[index].Add(null);
+            prizeHistoryNames[index].Add(null);
+            return;
+        }
 
         string prizeName =
             prize.name.Replace("Prize_", "");
@@ -441,6 +508,7 @@ public class MultiCraneGameManager : MonoBehaviour
 
         totals[index].Add(prizeName);
         prizeImages[index].Add(image);
+        prizeHistoryNames[index].Add(prizeName);
 
         roundGetCount[index]++;
     }
@@ -453,11 +521,15 @@ public class MultiCraneGameManager : MonoBehaviour
             {
                 if (image != null)
                 {
-                    Destroy(image);
+                    if (Application.isPlaying)
+                        Destroy(image);
+                    else
+                        DestroyImmediate(image);
                 }
             }
 
             prizeImages[i].Clear();
+            prizeHistoryNames[i].Clear();
 
             roundStartIndex[i] = 0;
             roundGetCount[i] = 0;
@@ -477,7 +549,7 @@ public class MultiCraneGameManager : MonoBehaviour
 
         for (int i = 0; i < 2; i++)
         {
-            roundStartIndex[i] = totals[i].Count;
+            roundStartIndex[i] = prizeImages[i].Count;
             roundGetCount[i] = 0;
 
             Rigidbody prize =
@@ -505,7 +577,8 @@ public class MultiCraneGameManager : MonoBehaviour
         Rect area,
         int index,
         int start,
-        int count)
+        int count,
+        bool preview = false, float horizontalSpacing = 0f)
     {
         if (count <= 0) return;
 
@@ -518,7 +591,9 @@ public class MultiCraneGameManager : MonoBehaviour
                 Mathf.CeilToInt((float)count / columns);
 
             float size = Mathf.Min(
-                area.width / columns,
+                Mathf.Max(1f,
+                (area.width - Mathf.Max(0f, horizontalSpacing)
+                * (columns - 1)) / columns),
                 area.height / rows
             );
 
@@ -541,7 +616,7 @@ public class MultiCraneGameManager : MonoBehaviour
         {
             int itemIndex = start + n;
 
-            if (itemIndex >= prizeImages[index].Count)
+            if (!preview && itemIndex >= prizeImages[index].Count)
                 break;
 
             int row = n / bestColumns;
@@ -552,16 +627,50 @@ public class MultiCraneGameManager : MonoBehaviour
                 count - row * bestColumns
             );
 
+            float horizontalStep = Mathf.Max(
+                bestSize * 0.25f,
+                bestSize + horizontalSpacing
+            );
+
+            float rowWidth =
+                bestSize + (itemsInRow - 1) * horizontalStep;
+
             float originX =
-                area.x
-                + (area.width - itemsInRow * bestSize) / 2f;
+                area.x + (area.width - rowWidth) / 2f;
 
             Rect itemRect = new Rect(
-                originX + column * bestSize + 2f,
+                originX + column * horizontalStep + 2f,
                 originY + row * bestSize + 2f,
                 Mathf.Max(1f, bestSize - 4f),
                 Mathf.Max(1f, bestSize - 4f)
             );
+
+            if (preview)
+            {
+                bool failed = index == 0
+                    ? itemIndex == 1
+                    : itemIndex != 1;
+
+                if (failed)
+                    DrawFailure(itemRect);
+                else
+                {
+                    Color previous = GUI.color;
+                    GUI.color = new Color(0.24f, 0.30f, 0.37f, 1f);
+                    GUI.DrawTexture(itemRect, Texture2D.whiteTexture);
+                    GUI.color = previous;
+                    GUI.Label(itemRect, "PRIZE", smallStyle);
+                }
+
+                continue;
+            }
+
+            string prizeName = prizeHistoryNames[index][itemIndex];
+            if (prizeName == null)
+            {
+                DrawFailure(itemRect);
+                continue;
+            }
 
             Texture2D image =
                 prizeImages[index][itemIndex];
@@ -579,11 +688,29 @@ public class MultiCraneGameManager : MonoBehaviour
             {
                 GUI.Label(
                     itemRect,
-                    totals[index][itemIndex],
+                    prizeName,
                     smallStyle
                 );
             }
         }
+    }
+
+    private void DrawFailure(Rect area)
+    {
+        int fontSize = Mathf.Max(
+            1,
+            Mathf.RoundToInt(
+                Mathf.Min(area.width, area.height) * 0.8f
+            )
+        );
+
+        GUIStyle style = MakeStyle(
+            fontSize,
+            true,
+            new Color(1f, 0.35f, 0.35f)
+        );
+
+        GUI.Label(area, "×", style);
     }
 
     private void SetPlayInput(bool value)
@@ -598,6 +725,12 @@ public class MultiCraneGameManager : MonoBehaviour
     // 簡易UI：Canvasの手動作成は不要。
     private void LateUpdate()
     {
+        if (Application.IsPlaying(gameObject))
+            UpdateCameraRects();
+    }
+
+    private void UpdateCameraRects()
+    {
         if (Screen.width <= 0 ||
             Screen.height <= 0)
             return;
@@ -607,7 +740,7 @@ public class MultiCraneGameManager : MonoBehaviour
             Screen.height / 600f);
 
         // UI専用領域の高さ。
-        float top = 64f * scale / Screen.height;
+        float top = playTopBarHeight * scale / Screen.height;
         float bottom = 66f * scale / Screen.height;
 
         // 上下のUI領域を除いた範囲にカメラ映像を表示。
@@ -615,17 +748,32 @@ public class MultiCraneGameManager : MonoBehaviour
 
         for (int i = 0; i < 2; i++)
         {
-            if (cameras[i] == null) continue;
+            Camera cam = null;
 
-            Camera cam = cameras[i].GetComponent<Camera>();
+            if (Application.IsPlaying(gameObject))
+            {
+                if (cameras[i] != null)
+                    cam = cameras[i].GetComponent<Camera>();
+            }
+            else
+            {
+                // 編集中はゲーム進行の参照初期化を行わず、カメラだけ取得。
+                GameObject obj = GameObject.Find(
+                    "/OrbitCameras/OrbitCamera" + (i + 1));
+                if (obj != null)
+                    cam = obj.GetComponent<Camera>();
+            }
 
             if (cam == null) continue;
 
-            cam.rect = new Rect(
+            Rect rect = new Rect(
                 i * 0.5f,
                 bottom,
                 0.5f,
                 cameraHeight);
+
+            if (cam.rect != rect)
+                cam.rect = rect;
         }
     }
 
@@ -654,7 +802,7 @@ public class MultiCraneGameManager : MonoBehaviour
             GUI.DrawTexture(
                 new Rect(
                     0, 0,
-                    Screen.width, 64f * scale),
+                    Screen.width, playTopBarHeight * scale),
                 Texture2D.whiteTexture);
 
             GUI.DrawTexture(
@@ -667,8 +815,8 @@ public class MultiCraneGameManager : MonoBehaviour
 
             GUI.color = oldColor;
 
-                        // 2台のカメラの境目が分かるように中央線を描画。
-            float topBarHeight = 64f * scale;
+            // 2台のカメラの境目が分かるように中央線を描画。
+            float topBarHeight = playTopBarHeight * scale;
             float bottomBarHeight = 66f * scale;
             float dividerWidth = Mathf.Max(2f, 4f * scale);
 
@@ -683,7 +831,8 @@ public class MultiCraneGameManager : MonoBehaviour
 
             GUI.color = oldColor;
 
-            if (phase == Phase.Menu || InResult)
+            if (Application.IsPlaying(gameObject) &&
+                (phase == Phase.Menu || InResult))
             {
                 float dx =
                     (Screen.width - 1000f * scale) / 2f;
@@ -710,7 +859,8 @@ public class MultiCraneGameManager : MonoBehaviour
 
                 DrawPlay(
                     Screen.width / scale,
-                    Screen.height / scale);
+                    Screen.height / scale,
+                    !Application.IsPlaying(gameObject));
             }
         }
         finally
@@ -722,7 +872,14 @@ public class MultiCraneGameManager : MonoBehaviour
 
     private void InitStyles()
     {
-        if (titleStyle != null) return;
+        if (titleStyle != null &&
+            mainStyle != null &&
+            smallStyle != null &&
+            selectedStyle != null &&
+            failureStyle != null)
+        {
+            return;
+        }
 
         titleStyle = MakeStyle(34, true, Color.white);
         mainStyle = MakeStyle(22, false, Color.white);
@@ -730,6 +887,9 @@ public class MultiCraneGameManager : MonoBehaviour
 
         selectedStyle = MakeStyle(
             24, true, new Color(0.35f, 0.95f, 0.85f));
+
+        failureStyle = MakeStyle(
+            36, true, new Color(1f, 0.35f, 0.35f));
     }
 
     private static GUIStyle MakeStyle(
@@ -807,62 +967,89 @@ public class MultiCraneGameManager : MonoBehaviour
             smallStyle);
     }
 
-    private void DrawPlay(float width, float height)
+    private void DrawPlay(float width, float height, bool preview)
     {
         float sideWidth = width * 0.36f;
         float centerWidth = width * 0.28f;
 
+        GUIStyle totalLabelStyle = MakeStyle(
+            totalFontSize, false, Color.white);
+
+        GUIStyle timerLabelStyle = MakeStyle(
+            timerFontSize, true, Color.white);
+
+        GUIStyle playInfoLabelStyle = MakeStyle(
+            playInfoFontSize, false, Color.white);
+
         // 左右の累計獲得景品
         for (int i = 0; i < 2; i++)
         {
-            float x = i == 0
-                ? 0f
-                : width - sideWidth;
+            Vector2 offset = i == 0
+                ? leftGroupOffset
+                : rightGroupOffset;
+
+            float centerX = width *
+                (i == 0 ? 0.25f : 0.75f);
+
+            float x = centerX
+                - sideWidth / 2f
+                + offset.x;
 
             GUI.Label(
-                new Rect(x, 0f, sideWidth, 27f),
-                "TOTAL  " + totals[i].Count,
-                mainStyle
+                new Rect(
+                    x,
+                    totalLabelY + offset.y,
+                    sideWidth,
+                    totalFontSize + 5f
+                ),
+                "TOTAL  " +
+                (preview ? (i == 0 ? 2 : 1) : totals[i].Count),
+                totalLabelStyle
             );
 
             DrawPrizeGrid(
                 new Rect(
                     x + 8f,
-                    27f,
+                    prizeThumbnailY + offset.y,
                     sideWidth - 16f,
-                    36f
+                    prizeThumbnailHeight
                 ),
                 i,
                 0,
-                totals[i].Count
+                preview ? Mathf.Max(playOptions) - 1 : prizeImages[i].Count,
+                preview,
+                prizeThumbnailSpacing
             );
         }
 
         // 中央の制限時間
         GUI.Label(
             new Rect(
-                sideWidth,
-                0f,
+                (width - centerWidth) / 2f,
+                timerY,
                 centerWidth,
-                37f
+                timerFontSize + 5f
             ),
-            "TIME  " + Mathf.CeilToInt(remaining),
-            titleStyle
+            "TIME  " + Mathf.CeilToInt(
+                preview ? playTimeLimit : remaining),
+            timerLabelStyle
         );
 
         // プレイ回数・難易度
         GUI.Label(
             new Rect(
-                sideWidth,
-                37f,
+                (width - centerWidth) / 2f,
+                playInfoY,
                 centerWidth,
-                25f
+                playInfoFontSize + 8f
             ),
-            "PLAY " + roundNumber
-            + " / " + totalRounds
-            + "    "
-            + (difficultyIndex == 0 ? "EASY" : "NORMAL"),
-            smallStyle
+            preview
+                ? "PREVIEW / PLAY " + Mathf.Max(playOptions) + " / " + Mathf.Max(playOptions)
+                : "PLAY " + roundNumber
+                    + " / " + totalRounds
+                    + "    "
+                    + (difficultyIndex == 0 ? "EASY" : "NORMAL"),
+            playInfoLabelStyle
         );
 
         // 下部の操作案内
@@ -906,7 +1093,7 @@ public class MultiCraneGameManager : MonoBehaviour
             ? "START!"
             : "";
 
-        if (center.Length > 0)
+        if (!preview && center.Length > 0)
         {
             Rect panel = new Rect(
                 (width - 340f) / 2f,
@@ -956,8 +1143,8 @@ public class MultiCraneGameManager : MonoBehaviour
                 : roundStartIndex[i];
 
             int count = final
-                ? totals[i].Count
-                : roundGetCount[i];
+                ? prizeImages[i].Count
+                : prizeImages[i].Count - roundStartIndex[i];
 
             if (count > 0)
             {
