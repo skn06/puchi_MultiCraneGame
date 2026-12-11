@@ -67,6 +67,27 @@ public class MultiCraneGameManager : MonoBehaviour
     [SerializeField, Range(64f, 240f)]
     private float playTopBarHeight = 120f;
 
+    [SerializeField, Range(0f, 30f)]
+    private float centerDividerWidth = 4f;
+
+    [SerializeField, Range(0f, 30f)]
+    private float operationFrameWidth = 6f;
+
+    [SerializeField, Min(0f)]
+    private float operationFrameHoldTime = 0.3f;
+
+    private readonly float[] lastOperationInputTime =
+    {
+        float.NegativeInfinity,
+        float.NegativeInfinity
+    };
+
+    [SerializeField]
+    private Color operationFrameColor = Color.green;
+
+    private readonly bool[] controllerOperationActive =
+        new bool[2];
+
     [SerializeField, Range(16f, 210f)]
     private float prizeThumbnailHeight = 90f;
 
@@ -203,6 +224,15 @@ public class MultiCraneGameManager : MonoBehaviour
         {
             UpdateCameraRects();
             return;
+        }
+
+        if (InPlay)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                if (IsOperationInputActive(i))
+                    lastOperationInputTime[i] = Time.unscaledTime;
+            }
         }
 
         switch (phase)
@@ -713,10 +743,100 @@ public class MultiCraneGameManager : MonoBehaviour
         GUI.Label(area, "×", style);
     }
 
+    private bool IsOperationActive(int index)
+    {
+        if (!InPlay) return false;
+
+        return IsOperationInputActive(index)
+            || Time.unscaledTime - lastOperationInputTime[index]
+                < operationFrameHoldTime;
+    }
+
+    private bool IsOperationInputActive(int index)
+    {
+        if (!InPlay) return false;
+
+        if (controllerOperationActive[index])
+            return true;
+
+        if (index == 0)
+        {
+            return Input.GetKey(KeyCode.W)
+                || Input.GetKey(KeyCode.A)
+                || Input.GetKey(KeyCode.S)
+                || Input.GetKey(KeyCode.D)
+                || Input.GetKey(KeyCode.E)
+                || Input.GetKey(KeyCode.T)
+                || Input.GetKey(KeyCode.F)
+                || Input.GetKey(KeyCode.G)
+                || Input.GetKey(KeyCode.H)
+                || Input.GetKey(KeyCode.Q);
+        }
+
+        return Input.GetKey(KeyCode.I)
+            || Input.GetKey(KeyCode.J)
+            || Input.GetKey(KeyCode.K)
+            || Input.GetKey(KeyCode.L)
+            || Input.GetKey(KeyCode.O)
+            || Input.GetKey(KeyCode.UpArrow)
+            || Input.GetKey(KeyCode.DownArrow)
+            || Input.GetKey(KeyCode.LeftArrow)
+            || Input.GetKey(KeyCode.RightArrow)
+            || Input.GetKey(KeyCode.U);
+    }
+
+    // コントローラ側から操作状態を通知するための接続口。
+    public void SetControllerOperationActive(
+        int index, bool active)
+    {
+        if (index < 0 || index >= 2) return;
+
+        controllerOperationActive[index] =
+            InPlay && active;
+    }
+
+    private void DrawOperationFrame(
+        Rect area, float thickness)
+    {
+        thickness = Mathf.Min(
+            thickness,
+            area.width * 0.5f,
+            area.height * 0.5f);
+
+        if (thickness <= 0f) return;
+
+        Color previous = GUI.color;
+        GUI.color = operationFrameColor;
+
+        GUI.DrawTexture(
+            new Rect(area.x, area.y,
+                area.width, thickness),
+            Texture2D.whiteTexture);
+
+        GUI.DrawTexture(
+            new Rect(area.x, area.yMax - thickness,
+                area.width, thickness),
+            Texture2D.whiteTexture);
+
+        GUI.DrawTexture(
+            new Rect(area.x, area.y,
+                thickness, area.height),
+            Texture2D.whiteTexture);
+
+        GUI.DrawTexture(
+            new Rect(area.xMax - thickness, area.y,
+                thickness, area.height),
+            Texture2D.whiteTexture);
+
+        GUI.color = previous;
+    }
+
     private void SetPlayInput(bool value)
     {
         for (int i = 0; i < 2; i++)
         {
+            controllerOperationActive[i] = false;
+            lastOperationInputTime[i] = float.NegativeInfinity;
             controllers[i].enabled = value;
             cameras[i].SetKeyboardEnabled(value);
         }
@@ -818,15 +938,45 @@ public class MultiCraneGameManager : MonoBehaviour
             // 2台のカメラの境目が分かるように中央線を描画。
             float topBarHeight = playTopBarHeight * scale;
             float bottomBarHeight = 66f * scale;
-            float dividerWidth = Mathf.Max(2f, 4f * scale);
+            float dividerWidth = centerDividerWidth * scale;
 
+            float frameThickness = operationFrameWidth * scale;
+
+            float cameraHeight =
+                Screen.height - topBarHeight - bottomBarHeight;
+
+            // 操作中のクレーンに緑枠を表示。
+            for (int i = 0; i < 2; i++)
+            {
+                bool active = Application.IsPlaying(gameObject)
+                    ? IsOperationActive(i)
+                    : i == 0;
+
+                if (!active) continue;
+
+                float frameX = i == 0
+                    ? 0f
+                    : Screen.width * 0.5f + dividerWidth * 0.5f;
+
+                Rect frameArea = new Rect(
+                    frameX,
+                    topBarHeight,
+                    Screen.width * 0.5f - dividerWidth * 0.5f,
+                    cameraHeight
+                );
+
+                DrawOperationFrame(frameArea, frameThickness);
+            }
+
+            // 中央の黒線。
             GUI.color = Color.black;
+
             GUI.DrawTexture(
                 new Rect(
                     (Screen.width - dividerWidth) * 0.5f,
                     topBarHeight,
                     dividerWidth,
-                    Screen.height - topBarHeight - bottomBarHeight),
+                    cameraHeight),
                 Texture2D.whiteTexture);
 
             GUI.color = oldColor;

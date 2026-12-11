@@ -3079,6 +3079,9 @@ MonoBehaviour:
   readyTime: 0.7
   startTextTime: 0.9
   playTopBarHeight: 100
+  centerDividerWidth: 5
+  operationFrameWidth: 6
+  operationFrameColor: {r: 0, g: 1, b: 0, a: 1}
   prizeThumbnailHeight: 110
   prizeThumbnailSpacing: -10
   leftGroupOffset: {x: -20, y: -30}
