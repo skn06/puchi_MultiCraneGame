@@ -745,7 +745,7 @@ MonoBehaviour:
   - {fileID: 4126136224849182901}
   - {fileID: 5650649221951940138}
   prizeCount: 5
-  randomizePrizeSelection: 1
+  randomizePrizeSelection: 0
   testStartIndex: 15
   randomizeOnStart: 1
   randomizeYRotation: 1
@@ -2361,6 +2361,8 @@ MonoBehaviour:
     m_Bits: 256
   showDebugLog: 0
   descentClearance: 0.001
+  contactApproachTolerance: 0.002
+  maxAllowedPrizePenetration: 0.01
 --- !u!1 &1454444123790284889
 GameObject:
   m_ObjectHideFlags: 0
@@ -3278,6 +3280,19 @@ MonoBehaviour:
   ropeLengthTarget: {fileID: 8076190899570174528}
   ropeAnchor: {fileID: 3571744110217940616}
   minimumRopeLength: 0.05
+  normalTiltLimit: 3
+  contactTiltLimit: 15
+  yawDamping: 12
+  useDampedTiltControl: 1
+  safetyTiltLimit: 35
+  uprightSpring: 700
+  normalTiltDamping: 80
+  contactTiltDamping: 1
+  normalAngularDrag: 6
+  contactAngularDrag: 0.2
+  descentControlWeight: 0.25
+  uprightRecoveryTime: 0.2
+  maxTiltAcceleration: 400
   horizontalSpring: 200
   horizontalDamper: 28
   maxHorizontalAcceleration: 80
@@ -13210,6 +13225,15 @@ MonoBehaviour:
   beforeReleaseDelay: 1
   beforePrizeDisplayDelay: 1.5
   prizeDetectionTimeout: 5
+  enableTiltDescent: 1
+  contactDescentSpeedRatio: 0.15
+  contactSettleTime: 0.8
+  contactSettleLinearSpeed: 0.05
+  contactSettleAngularSpeed: 5
+  contactMinimumSlack: 0.15
+  contactMaximumSlack: 0.4
+  descentSettleTimeout: 3
+  maximumTiltDescentTime: 2.5
   minZ: -3.5
   maxZ: 3.5
   minX: -0.185

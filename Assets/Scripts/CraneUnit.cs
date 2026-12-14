@@ -68,6 +68,40 @@ public class CraneUnit : MonoBehaviour
     [Tooltip("景品を離してから失敗と判定するまでの待ち時間 [秒]")]
     [SerializeField, Min(0f)] private float prizeDetectionTimeout = 5f;
 
+    [Header("Contact Descent Settings")]
+
+    [SerializeField]
+    private bool enableTiltDescent = true;
+
+    [SerializeField, Range(0.05f, 1f)]
+    private float contactDescentSpeedRatio = 0.5f;
+
+    [SerializeField, Min(0f)]
+    private float contactSettleTime = 0.35f;
+
+    [SerializeField, Min(0f)]
+    private float contactSettleLinearSpeed = 0.05f;
+
+    [SerializeField, Min(0f)]
+    private float contactSettleAngularSpeed = 5f;
+
+    [SerializeField, Min(0f)]
+    private float contactMinimumSlack = 0.05f;
+
+    [SerializeField, Min(0.01f)]
+    private float contactMaximumSlack = 0.75f;
+
+    [SerializeField, Min(0f)]
+    private float descentSettleTimeout = 3f;
+
+    [SerializeField, Min(0.1f)]
+    private float maximumTiltDescentTime = 2.5f;
+
+    private float tiltDescentElapsed;
+
+    private bool tiltDescentActive;
+    private float tiltStableElapsed;
+
     [Header("Movement Ranges (local position)")]
     [SerializeField] private float minZ = -20f;
     [SerializeField] private float maxZ = 25f;
@@ -136,6 +170,17 @@ public class CraneUnit : MonoBehaviour
 
     public bool SharedAwaitingDescent =>
         state == CraneState.Idle;
+
+    public bool SharedAutomaticFrameActive =>
+        state == CraneState.Descending ||
+        state == CraneState.SettlingAfterDescent ||
+        state == CraneState.WaitingBeforeClose ||
+        state == CraneState.Closing ||
+        state == CraneState.WaitingBeforeAscending ||
+        state == CraneState.Ascending ||
+        state == CraneState.WaitingBeforeMoveToDropPoint ||
+        state == CraneState.MovingToDropPoint ||
+        state == CraneState.WaitingBeforeRelease;
 
     public Rigidbody SharedDetectedPrize => detectedPrize;
 
@@ -304,7 +349,7 @@ public class CraneUnit : MonoBehaviour
             }
 
             state = CraneState.SettlingAfterDescent;
-            stateTimer = 3f;
+            stateTimer = descentSettleTimeout;
         }
 
     }
@@ -341,10 +386,93 @@ public class CraneUnit : MonoBehaviour
         {            
             case CraneState.Descending:
             {
-                // 既に停止対象に接触している場合。
-                if (descentContactManager != null
-                    && descentContactManager.AnyTouching)
+                // 予測より先に景品に触れた場合にも傾斜降下を開始。
+                if (enableTiltDescent &&
+                    !tiltDescentActive &&
+                    handSuspension != null &&
+                    descentContactManager != null &&
+                    descentContactManager.AnyTouching &&
+                    !descentContactManager.MustStopTiltDescent)
                 {
+                    BeginTiltDescent();
+                }
+
+                bool stopAtCurrent =
+                    descentContactManager != null &&
+                    (tiltDescentActive
+                        ? descentContactManager.MustStopTiltDescent
+                        : descentContactManager.AnyTouching);
+
+                if (tiltDescentActive &&
+                    descentContactManager != null &&
+                    descentContactManager.HasExcessivePrizePenetration())
+                {
+                    stopAtCurrent = true;
+
+                    Debug.LogWarning(
+                        "傾斜降下停止：景品への食い込みを検知");
+                }
+
+                if (tiltDescentActive && handSuspension != null)
+                {
+                    tiltDescentElapsed += Time.fixedDeltaTime;
+
+                    if (tiltDescentElapsed >= maximumTiltDescentTime)
+                    {
+                        stopAtCurrent = true;
+                        Debug.Log("傾斜降下停止：時間上限");
+                    }
+
+                    float slack = handSuspension.RopeSlack;
+
+                    bool supported =
+                        descentContactManager != null &&
+                        descentContactManager.TouchingFingerCount > 0;
+
+                    bool settled =
+                        supported &&
+                        slack >= contactMinimumSlack &&
+                        handSuspension.IsContactMotionSettled(
+                            contactSettleLinearSpeed,
+                            contactSettleAngularSpeed
+                        );
+
+                    tiltStableElapsed = settled
+                        ? tiltStableElapsed + Time.fixedDeltaTime
+                        : 0f;
+
+                    if ((settled &&
+                        tiltStableElapsed >= contactSettleTime)
+                        || slack >= contactMaximumSlack)
+                    {
+                        stopAtCurrent = true;
+                    }
+                }
+
+                // 床・上部連結部・全爪接触、または姿勢安定で停止。
+                if (stopAtCurrent)
+                {
+                    if (tiltDescentActive && handSuspension != null)
+                    {
+                        Debug.Log(
+                            name +
+                            " / 傾斜降下停止時" +
+                            " / 傾斜角度: " +
+                            Vector3.Angle(
+                                handSuspension.transform.up,
+                                Vector3.up
+                            ).ToString("F2") +
+                            "° / たるみ: " +
+                            handSuspension.RopeSlack.ToString("F3") +
+                            " / 接触爪数: " +
+                            descentContactManager.TouchingFingerCount +
+                            " / 上部接触: " +
+                            descentContactManager.BodyTouching +
+                            " / 強制停止判定: " +
+                            descentContactManager.MustStopTiltDescent
+                        );
+                    }
+
                     if (handSuspension != null)
                     {
                         position.y = Mathf.Max(
@@ -361,18 +489,34 @@ public class CraneUnit : MonoBehaviour
                     }
 
                     Debug.Log(
-                        "降下停止：接触検知 Y = " + position.y
+                        "降下停止：接触または姿勢安定 Y = "
+                        + position.y
                     );
 
-                    BeginWaitingBeforeClose();
+                    if (tiltDescentActive && handSuspension != null)
+                    {
+                        handSuspension.BrakeNearDescentEnd();
+
+                        state = CraneState.SettlingAfterDescent;
+                        stateTimer = descentSettleTimeout;
+                    }
+                    else
+                    {
+                        BeginWaitingBeforeClose();
+                    }
 
                     break;
                 }
 
+                // 景品接触後はロープの送り出し速度を下げる。
+                float descentStep = tiltDescentActive
+                    ? step * contactDescentSpeedRatio
+                    : step;
+
                 float nextY = Mathf.MoveTowards(
                     position.y,
                     minY,
-                    step
+                    descentStep
                 );
 
                 Vector3 localMovement =
@@ -381,11 +525,9 @@ public class CraneUnit : MonoBehaviour
                 Vector3 worldMovement =
                     centerLifMag.parent != null
                     ? centerLifMag.parent.TransformVector(
-                        localMovement
-                    )
+                        localMovement)
                     : localMovement;
 
-                // ロープのたるみを含めた落下可能距離を求める。
                 Vector3 predictionMovement = worldMovement;
 
                 if (handSuspension != null)
@@ -397,16 +539,21 @@ public class CraneUnit : MonoBehaviour
                         );
                 }
 
-                // 実際の爪の位置から接触を予測する。
+                // 傾斜中も床・台・連結部への接触予測は継続。
                 if (descentContactManager != null
                     && descentContactManager.TryGetSafeDescentDistance(
                         predictionMovement,
                         out float safeDistance,
-                        out Collider stopTarget))
+                        out Collider stopTarget,
+                        tiltDescentActive))
                 {
+                    bool beginTilt =
+                        enableTiltDescent &&
+                        handSuspension != null &&
+                        descentContactManager.LastPredictionWasFingerPrize;
+
                     if (handSuspension != null)
                     {
-                        // 接触予定位置に合わせてロープ長を調整する。
                         position.y =
                             handSuspension.GetCommandYForHandDrop(
                                 centerLifMag,
@@ -428,13 +575,20 @@ public class CraneUnit : MonoBehaviour
                     centerLifMag.localPosition = position;
 
                     if (handSuspension != null)
-                    {
                         handSuspension.BrakeNearDescentEnd();
-                    }
 
                     descentContactManager.ReleaseRotationConstraint(
                         stopTarget
                     );
+
+                    // 最初の接触対象が爪と景品なら、
+                    // 完全停止せずに傾斜降下へ移行する。
+                    if (beginTilt)
+                    {
+                        if (!tiltDescentActive)
+                            BeginTiltDescent();
+                        break;
+                    }
 
                     Debug.Log(
                         "降下停止：予測接触 / "
@@ -443,19 +597,16 @@ public class CraneUnit : MonoBehaviour
                         + position.y
                     );
 
-                    // 実際のハンドが停止位置に到達するまで待つ。
                     state = CraneState.SettlingAfterDescent;
-                    stateTimer = 3f;
+                    stateTimer = descentSettleTimeout;
 
                     break;
                 }
 
-                // 接触予測がなければ通常どおり降下する。
                 position.y = nextY;
 
                 centerLifMag.localPosition = position;
 
-                // 安全限界に達した場合も実際のハンドを待つ。
                 if (Mathf.Approximately(position.y, minY))
                 {
                     Debug.Log(
@@ -463,12 +614,10 @@ public class CraneUnit : MonoBehaviour
                     );
 
                     if (handSuspension != null)
-                    {
                         handSuspension.BrakeNearDescentEnd();
-                    }
 
                     state = CraneState.SettlingAfterDescent;
-                    stateTimer = 3f;
+                    stateTimer = descentSettleTimeout;
                 }
 
                 break;
@@ -489,7 +638,12 @@ public class CraneUnit : MonoBehaviour
                 // 実際にハンドの上下動が収まったか確認する。
                 bool settled =
                     handSuspension == null
-                    || handSuspension.IsVerticalMotionSettled;
+                    || (handSuspension.IsVerticalMotionSettled &&
+                        (!tiltDescentActive ||
+                        handSuspension.IsContactMotionSettled(
+                            contactSettleLinearSpeed,
+                            contactSettleAngularSpeed
+                        )));
 
                 if (touching && handSuspension != null)
                 {
@@ -572,6 +726,11 @@ public class CraneUnit : MonoBehaviour
 
                 if (stateTimer <= 0f)
                 {
+                    if (handSuspension != null)
+                    {
+                        handSuspension.SetContactTilt(false);
+                    }
+                    
                     state = CraneState.Ascending;
                 }
 
@@ -590,6 +749,14 @@ public class CraneUnit : MonoBehaviour
                 // 最上部まで戻ったら、少し待ってから取出口へ移動する。
                 if (Mathf.Approximately(position.y, maxY))
                 {
+                    tiltDescentActive = false;
+                    tiltStableElapsed = 0f;
+
+                    if (handSuspension != null)
+                    {
+                        handSuspension.SetContactTilt(false);
+                    }
+
                     state = CraneState.WaitingBeforeMoveToDropPoint;
                     stateTimer = beforeMoveToDropDelay;
                 }
@@ -784,6 +951,14 @@ public class CraneUnit : MonoBehaviour
                 if (Mathf.Approximately(returnCranePosition.z, initialMainCraneZ)
                     && Mathf.Approximately(returnLifMagPosition.x, initialMainLifMagX))
                 {
+                    tiltDescentActive = false;
+                    tiltStableElapsed = 0f;
+
+                    if (handSuspension != null)
+                    {
+                        handSuspension.SetContactTilt(false);
+                    }
+
                     state = CraneState.ResultComplete;
 
                     // クレーンが初期位置へ戻ったら次ゲームへの案内を表示する。
@@ -803,6 +978,20 @@ public class CraneUnit : MonoBehaviour
         }
     }
     
+    private void BeginTiltDescent()
+    {
+        if (handSuspension == null)
+            return;
+
+        tiltDescentActive = true;
+        tiltDescentElapsed = 0f;
+        tiltStableElapsed = 0f;
+
+        handSuspension.SetContactTilt(true);
+
+        Debug.Log("傾斜降下開始");
+    }
+
     // 操作時間を終了し、現在位置から自動降下を開始する。
     private void BeginDescending()
     {
@@ -816,6 +1005,21 @@ public class CraneUnit : MonoBehaviour
             ? descentContactManager
                 .GetComponentInParent<HandSuspension>()
             : null;
+
+        tiltDescentActive = false;
+        tiltStableElapsed = 0f;
+
+        if (handSuspension != null)
+        {
+            handSuspension.SetContactTilt(false);
+        }
+
+        if (handSuspension != null)
+        {
+            handSuspension.SetDescentTilt(
+                enableTiltDescent
+            );
+        }
 
         // 降下開始時は爪を開いた状態にする。
         if (claw != null)
@@ -850,6 +1054,27 @@ public class CraneUnit : MonoBehaviour
     // 降下を停止し、爪を閉じるまでの待機を開始する。
     private void BeginWaitingBeforeClose()
     {
+        if (handSuspension != null)
+        {
+            float tilt = Vector3.Angle(
+                handSuspension.transform.up,
+                Vector3.up
+            );
+
+            Debug.Log(
+                name +
+                " / 降下完了" +
+                " / 傾斜モード: " + tiltDescentActive +
+                " / 傾斜角度: " + tilt.ToString("F2") +
+                "° / ロープのたるみ: " +
+                handSuspension.RopeSlack.ToString("F3") +
+                " / 接触爪数: " +
+                (descentContactManager != null
+                    ? descentContactManager.TouchingFingerCount
+                    : 0)
+            );
+        }
+
         state = CraneState.WaitingBeforeClose;
         stateTimer = beforeCloseDelay;
     }

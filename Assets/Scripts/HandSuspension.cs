@@ -13,6 +13,57 @@ public class HandSuspension : MonoBehaviour
     [Header("Rope Settings")]
     [SerializeField] private float minimumRopeLength = 0.05f;
 
+    [Header("Hand Tilt Settings")]
+
+    [SerializeField, Range(0f, 89f)]
+    private float normalTiltLimit = 3f;
+
+    [SerializeField, Range(0f, 89f)]
+    private float contactTiltLimit = 35f;
+
+    [Header("Rotation Stabilization")]
+
+    [SerializeField, Min(0f)]
+    private float yawDamping = 12f;
+
+    private bool contactTiltEnabled;
+
+    [Header("Damped Tilt Control")]
+
+    [SerializeField]
+    private bool useDampedTiltControl = true;
+
+    [SerializeField, Range(1f, 89f)]
+    private float safetyTiltLimit = 35f;
+
+    [SerializeField, Min(0f)]
+    private float uprightSpring = 80f;
+
+    [SerializeField, Min(0f)]
+    private float normalTiltDamping = 18f;
+
+    [SerializeField, Min(0f)]
+    private float contactTiltDamping = 1f;
+
+    [SerializeField, Min(0f)]
+    private float normalAngularDrag = 1f;
+
+    [SerializeField, Min(0f)]
+    private float contactAngularDrag = 0.2f;
+
+    [SerializeField, Range(0f, 1f)]
+    private float descentControlWeight = 0.25f;
+
+    [SerializeField, Min(0f)]
+    private float uprightRecoveryTime = 1f;
+
+    [SerializeField, Min(0f)]
+    private float maxTiltAcceleration = 50f;
+
+    private float originalAngularDrag;
+    private float tiltControlWeight = 1f;
+    private bool descentTiltEnabled;
+
     private ConfigurableJoint ropeJoint;
 
     [Header("Horizontal Follow")]
@@ -50,6 +101,7 @@ public class HandSuspension : MonoBehaviour
         ropeAnchor.position = ropeTopPoint.position;
 
         handRigidbody = GetComponent<Rigidbody>();
+        originalAngularDrag = handRigidbody.angularDrag;
         previousTopPosition = ropeTopPoint.position;
 
         SetupRopeJoint();
@@ -88,7 +140,9 @@ public class HandSuspension : MonoBehaviour
         ropeJoint.angularZMotion = ConfigurableJointMotion.Limited;
 
         SoftJointLimit tiltLimit = new SoftJointLimit();
-        tiltLimit.limit = 3f;
+        tiltLimit.limit = useDampedTiltControl
+            ? safetyTiltLimit
+            : normalTiltLimit;
         tiltLimit.bounciness = 0f;
 
         ropeJoint.angularYLimit = tiltLimit;
@@ -113,7 +167,161 @@ public class HandSuspension : MonoBehaviour
         UpdateRopeLength();
 
         // ロープの送り出し速度に合わせて降下速度を調整する。
-        LimitDescendingVelocity(previousLength);        
+        LimitDescendingVelocity(previousLength);
+        ApplyTiltControl();
+
+        // 通常操作・搬送中の垂直軸周りの回転を抑える。
+        if (!contactTiltEnabled && yawDamping > 0f)
+        {
+            Vector3 angularVelocity =
+                handRigidbody.angularVelocity;
+
+            Vector3 yawVelocity =
+                Vector3.Project(
+                    angularVelocity,
+                    Vector3.up
+                );
+
+            float damping =
+                1f - Mathf.Exp(
+                    -yawDamping * Time.fixedDeltaTime
+                );
+
+            handRigidbody.angularVelocity =
+                angularVelocity - yawVelocity * damping;
+        }        
+    }
+
+    public void SetContactTilt(bool value)
+    {
+        contactTiltEnabled = value;
+        descentTiltEnabled = false;
+
+        if (value)
+            tiltControlWeight = 0f;
+
+        if (ropeJoint == null) return;
+
+        SoftJointLimit limit = ropeJoint.angularYLimit;
+
+        limit.limit = useDampedTiltControl
+            ? safetyTiltLimit
+            : (value ? contactTiltLimit : normalTiltLimit);
+
+        ropeJoint.angularYLimit = limit;
+        ropeJoint.angularZLimit = limit;
+    }
+
+    public void SetDescentTilt(bool value)
+    {
+        descentTiltEnabled = value;
+
+        if (value)
+            tiltControlWeight = descentControlWeight;
+    }
+
+    public float RopeSlack =>
+        Mathf.Max(0f, CurrentRopeLength - ActualRopeLength);
+
+    public bool IsContactMotionSettled(
+        float linearSpeed,
+        float angularSpeed)
+    {
+        if (handRigidbody == null) return false;
+
+        return handRigidbody.velocity.magnitude <= linearSpeed
+            && handRigidbody.angularVelocity.magnitude
+                * Mathf.Rad2Deg <= angularSpeed;
+    }
+
+    private void ApplyTiltControl()
+    {
+        if (handRigidbody == null)
+            return;
+
+        if (!useDampedTiltControl)
+        {
+            handRigidbody.angularDrag =
+                originalAngularDrag;
+
+            return;
+        }
+
+        // 接触中は復元力なし。
+        if (contactTiltEnabled)
+        {
+            tiltControlWeight = 0f;
+        }
+        // 通常降下中は弱い復元力。
+        else if (descentTiltEnabled)
+        {
+            tiltControlWeight =
+                descentControlWeight;
+        }
+        // 上昇・搬送時は徐々に通常の制御に戻す。
+        else
+        {
+            tiltControlWeight =
+                uprightRecoveryTime <= 0f
+                ? 1f
+                : Mathf.MoveTowards(
+                    tiltControlWeight,
+                    1f,
+                    Time.fixedDeltaTime /
+                        uprightRecoveryTime
+                );
+        }
+
+        handRigidbody.angularDrag = Mathf.Lerp(
+            contactAngularDrag,
+            normalAngularDrag,
+            tiltControlWeight
+        );
+
+        Vector3 handUp =
+            handRigidbody.rotation * Vector3.up;
+
+        // 垂直方向へ戻す回転軸。
+        Vector3 rotationAxis =
+            Vector3.Cross(handUp, Vector3.up);
+
+        float tiltAngle =
+            Vector3.Angle(handUp, Vector3.up)
+            * Mathf.Deg2Rad;
+
+        Vector3 restoringAcceleration =
+            rotationAxis.normalized
+            * tiltAngle
+            * uprightSpring
+            * tiltControlWeight;
+
+        // 垂直軸周りの回転は既存Yaw Dampingに任せる。
+        Vector3 tiltVelocity =
+            Vector3.ProjectOnPlane(
+                handRigidbody.angularVelocity,
+                Vector3.up
+            );
+
+        float damping = Mathf.Lerp(
+            contactTiltDamping,
+            normalTiltDamping,
+            tiltControlWeight
+        );
+
+        Vector3 dampingAcceleration =
+            -tiltVelocity * damping;
+
+        Vector3 acceleration =
+            Vector3.ClampMagnitude(
+                restoringAcceleration
+                    + dampingAcceleration,
+                maxTiltAcceleration
+            );
+
+        handRigidbody.AddTorque(
+            acceleration,
+            ForceMode.Acceleration
+        );
     }
 
     private void UpdateRopeLength()

@@ -16,6 +16,26 @@ public class ClawDescentContactManager : MonoBehaviour
     // 爪上部の連結部が景品・台に接触している数。
     private int bodyContactCount = 0;
 
+    private int nonPrizeFingerContactCount;
+
+    public bool LastPredictionWasFingerPrize
+    {
+        get;
+        private set;
+    }
+
+    public bool MustStopTiltDescent =>
+        BodyTouching ||
+        nonPrizeFingerContactCount > 0 ||
+        TouchingFingerCount >= 3;
+
+    private static bool IsPrizeCollider(Collider other)
+    {
+        return other != null &&
+            other.attachedRigidbody != null &&
+            other.attachedRigidbody.CompareTag("Prize");
+    }
+
     // 上部連結部が何かに接触しているか。
     public bool BodyTouching => bodyContactCount > 0;
 
@@ -78,6 +98,12 @@ public class ClawDescentContactManager : MonoBehaviour
     [SerializeField, Min(0f)]
     private float descentClearance = 0.001f;
 
+    [SerializeField, Min(0f)]
+    private float contactApproachTolerance = 0.002f;
+
+    [SerializeField, Min(0f)]
+    private float maxAllowedPrizePenetration = 0.01f;
+
     // 爪3本と上部連結部の降下停止用Colliderを取得する。
     private void CacheDescentBoxes()
     {
@@ -105,12 +131,14 @@ public class ClawDescentContactManager : MonoBehaviour
     public bool TryGetSafeDescentDistance(
         Vector3 worldMovement,
         out float safeDistance,
-        out Collider stopTarget)
+        out Collider stopTarget,
+        bool ignoreFingerPrizeContacts = false)
     {
         float maxDistance = worldMovement.magnitude;
 
         safeDistance = maxDistance;
         stopTarget = null;
+        LastPredictionWasFingerPrize = false;
 
         if (maxDistance <= Mathf.Epsilon)
             return false;
@@ -120,7 +148,6 @@ public class ClawDescentContactManager : MonoBehaviour
 
         Vector3 direction = worldMovement.normalized;
 
-        // Transformの変更を物理演算に反映する。
         Physics.SyncTransforms();
 
         float nearestDistance = maxDistance;
@@ -134,6 +161,10 @@ public class ClawDescentContactManager : MonoBehaviour
             {
                 continue;
             }
+
+            bool isFingerSensor =
+                box.GetComponent<ClawDescentContactSensor>() != null &&
+                box.GetComponent<ClawDescentBodySensor>() == null;
 
             Transform t = box.transform;
 
@@ -167,18 +198,15 @@ public class ClawDescentContactManager : MonoBehaviour
                 if (other == null)
                     continue;
 
-                // 自分自身の爪・連結部は除外する。
                 if (other.transform == transform
                     || other.transform.IsChildOf(transform))
                 {
                     continue;
                 }
 
-                // 既存の停止対象判定を利用する。
                 if (!IsStopTarget(other))
                     continue;
 
-                // 既存のLayer間の衝突設定を維持する。
                 if (Physics.GetIgnoreLayerCollision(
                     box.gameObject.layer,
                     other.gameObject.layer))
@@ -189,12 +217,24 @@ public class ClawDescentContactManager : MonoBehaviour
                 if (Physics.GetIgnoreCollision(box, other))
                     continue;
 
-                // 最初に接触する対象を記録する。
+                bool fingerPrize =
+                    isFingerSensor && IsPrizeCollider(other);
+
+                // 傾斜降下中は爪と景品の接触を許容。
+                // 床・台・上部連結部の予測停止は維持する。
+                if (ignoreFingerPrizeContacts &&
+                    fingerPrize &&
+                    hit.distance <= descentClearance + contactApproachTolerance)
+                    continue;
+
                 if (stopTarget == null
                     || hit.distance < nearestDistance)
                 {
                     nearestDistance = hit.distance;
                     stopTarget = other;
+
+                    LastPredictionWasFingerPrize =
+                        fingerPrize;
                 }
             }
         }
@@ -202,7 +242,6 @@ public class ClawDescentContactManager : MonoBehaviour
         if (stopTarget == null)
             return false;
 
-        // 接触面に食い込まないよう、わずかに手前で止める。
         safeDistance = Mathf.Max(
             0f,
             nearestDistance - descentClearance
@@ -211,9 +250,8 @@ public class ClawDescentContactManager : MonoBehaviour
         return true;
     }
 
-
-
-    public void RegisterContact(int fingerNumber, Collider other)
+    public void RegisterContact(
+        int fingerNumber, Collider other)
     {
         int index = fingerNumber - 1;
 
@@ -221,6 +259,9 @@ public class ClawDescentContactManager : MonoBehaviour
             return;
 
         contactCounts[index]++;
+
+        if (!IsPrizeCollider(other))
+            nonPrizeFingerContactCount++;
 
         ReleaseRotationConstraint(other);
 
@@ -235,7 +276,8 @@ public class ClawDescentContactManager : MonoBehaviour
         }
     }
 
-    public void UnregisterContact(int fingerNumber, Collider other)
+    public void UnregisterContact(
+        int fingerNumber, Collider other)
     {
         int index = fingerNumber - 1;
 
@@ -244,6 +286,13 @@ public class ClawDescentContactManager : MonoBehaviour
 
         contactCounts[index] =
             Mathf.Max(0, contactCounts[index] - 1);
+
+        if (!IsPrizeCollider(other))
+        {
+            nonPrizeFingerContactCount =
+                Mathf.Max(
+                    0, nonPrizeFingerContactCount - 1);
+        }
 
         if (showDebugLog)
         {
@@ -255,7 +304,6 @@ public class ClawDescentContactManager : MonoBehaviour
             );
         }
     }
-
     // 爪上部の連結部が停止対象に接触したときに呼ぶ。
     public void RegisterBodyContact(Collider other)
     {
@@ -300,8 +348,75 @@ public class ClawDescentContactManager : MonoBehaviour
         prize.constraints &= ~RigidbodyConstraints.FreezeRotation;
     }
 
+    public bool HasExcessivePrizePenetration()
+    {
+        Physics.SyncTransforms();
+
+        BoxCollider[] boxes =
+            GetComponentsInChildren<BoxCollider>();
+
+        foreach (BoxCollider box in boxes)
+        {
+            if (!box.enabled ||
+                box.isTrigger ||
+                !box.name.StartsWith("PhysicalCollider_"))
+                continue;
+
+            Transform t = box.transform;
+
+            Vector3 scale = t.lossyScale;
+
+            scale = new Vector3(
+                Mathf.Abs(scale.x),
+                Mathf.Abs(scale.y),
+                Mathf.Abs(scale.z)
+            );
+
+            Collider[] others = Physics.OverlapBox(
+                t.TransformPoint(box.center),
+                Vector3.Scale(box.size * 0.5f, scale),
+                t.rotation,
+                Physics.AllLayers,
+                QueryTriggerInteraction.Ignore
+            );
+
+            foreach (Collider other in others)
+            {
+                if (!IsPrizeCollider(other))
+                    continue;
+
+                if (Physics.GetIgnoreCollision(box, other))
+                    continue;
+
+                if (Physics.GetIgnoreLayerCollision(
+                    box.gameObject.layer,
+                    other.gameObject.layer))
+                    continue;
+
+                if (Physics.ComputePenetration(
+                    box,
+                    t.position,
+                    t.rotation,
+                    other,
+                    other.transform.position,
+                    other.transform.rotation,
+                    out Vector3 direction,
+                    out float distance))
+                {
+                    if (distance > maxAllowedPrizePenetration)
+                        return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     public void ResetContacts()
     {
+        nonPrizeFingerContactCount = 0;
+        LastPredictionWasFingerPrize = false;
+
         for (int i = 0; i < contactCounts.Length; i++)
         {
             contactCounts[i] = 0;

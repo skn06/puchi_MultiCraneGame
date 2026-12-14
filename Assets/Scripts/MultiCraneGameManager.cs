@@ -1013,7 +1013,11 @@ public class MultiCraneGameManager : MonoBehaviour
                         continue;
 
                     // 手動降下・時間切れによる降下の両方に対応。
-                    bool automatic = !cranes[i].SharedAwaitingDescent;
+                    bool automatic = cranes[i].SharedAutomaticFrameActive;
+
+                    // 景品解放後は緑枠・黄色枠ともに表示しない。
+                    if (!automatic && !cranes[i].SharedAwaitingDescent)
+                        continue;
 
                     if (!automatic && !IsOperationActive(i))
                         continue;
