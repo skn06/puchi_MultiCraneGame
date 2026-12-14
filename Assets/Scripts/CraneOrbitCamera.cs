@@ -56,6 +56,22 @@ public class CraneOrbitCamera : MonoBehaviour
     [SerializeField] private string joystickResetButton;
 
     private CraneOperationManager inputSource;
+
+    [Header("Auto Return On Descent")]
+
+    [SerializeField]
+    private bool autoReturnOnDescent = true;
+
+    [SerializeField, Min(0f)]
+    private float autoReturnDuration = 1.5f;
+
+    private bool autoReturning;
+    private float autoReturnElapsed;
+    private float autoReturnStartYaw;
+    private float autoReturnStartPitch;
+
+    public bool IsAutoReturning => autoReturning;
+
     private float yaw;
     private float pitch;
 
@@ -67,6 +83,12 @@ public class CraneOrbitCamera : MonoBehaviour
     private void Update()
     {
         if (!Application.isPlaying) return;
+
+        if (autoReturning)
+        {
+            UpdateAutoReturn();
+            return;
+        }
 
         bool usesJoystick = inputSource != null && inputSource.UsesJoystick;
         bool readKeyboard = keyboardEnabled && !usesJoystick;
@@ -122,6 +144,8 @@ public class CraneOrbitCamera : MonoBehaviour
     // 外部のコントローラ入力からも呼び出せる。
     public void Orbit(float horizontal, float vertical)
     {
+        if (autoReturning) return;
+
         yaw -= horizontal * horizontalSpeed * Time.deltaTime;
 
         yaw = Mathf.Clamp(
@@ -141,6 +165,8 @@ public class CraneOrbitCamera : MonoBehaviour
 
     public void ResetView()
     {
+        autoReturning = false;
+
         yaw = initialYaw;
 
         pitch = Mathf.Clamp(
@@ -161,6 +187,59 @@ public class CraneOrbitCamera : MonoBehaviour
         }
 
         ApplyCameraPosition();
+    }
+
+    public void BeginAutoReturn()
+    {
+        if (!autoReturnOnDescent || autoReturning)
+            return;
+
+        float targetPitch = Mathf.Clamp(
+            initialPitch, minPitch, maxPitch);
+
+        if (autoReturnDuration <= 0f ||
+            (Mathf.Approximately(yaw, initialYaw) &&
+            Mathf.Approximately(pitch, targetPitch)))
+        {
+            ResetView();
+            return;
+        }
+
+        autoReturnStartYaw = yaw;
+        autoReturnStartPitch = pitch;
+        autoReturnElapsed = 0f;
+        autoReturning = true;
+    }
+
+    private void UpdateAutoReturn()
+    {
+        if (!autoReturnOnDescent)
+        {
+            autoReturning = false;
+            return;
+        }
+
+        autoReturnElapsed += Time.deltaTime;
+
+        float t = autoReturnDuration <= 0f
+            ? 1f
+            : Mathf.Clamp01(
+                autoReturnElapsed / autoReturnDuration);
+
+        float smoothT = Mathf.SmoothStep(0f, 1f, t);
+
+        yaw = Mathf.Lerp(
+            autoReturnStartYaw,
+            initialYaw,
+            smoothT);
+
+        pitch = Mathf.Lerp(
+            autoReturnStartPitch,
+            Mathf.Clamp(initialPitch, minPitch, maxPitch),
+            smoothT);
+
+        if (t >= 1f)
+            ResetView();
     }
 
     private void ApplyCameraPosition()

@@ -67,6 +67,9 @@ public class MultiCraneGameManager : MonoBehaviour
     private float readyElapsed;
     private float startTextRemaining;
 
+    private readonly bool[] cameraAutoReturnTriggered =
+        new bool[2];
+
     [Header("Play UI Settings")]
 
     [SerializeField, Range(64f, 240f)]
@@ -330,6 +333,18 @@ public class MultiCraneGameManager : MonoBehaviour
                 foreach (CraneUnit crane in cranes)
                     crane.SetSharedRemainingTime(remaining);
 
+                // 各クレーンの降下開始時に1回だけカメラを復帰させる。
+                for (int i = 0; i < 2; i++)
+                {
+                    if (!cameraAutoReturnTriggered[i] &&
+                        !cranes[i].SharedAwaitingDescent &&
+                        !cranes[i].SharedResultComplete)
+                    {
+                        cameraAutoReturnTriggered[i] = true;
+                        cameras[i].BeginAutoReturn();
+                    }
+                }
+
                 startTextRemaining = Mathf.Max(
                     0f, startTextRemaining - Time.deltaTime);
 
@@ -480,6 +495,9 @@ public class MultiCraneGameManager : MonoBehaviour
     {
         if (!CanOperate(index)) return;
 
+        if (cameras[index].IsAutoReturning)
+            return;
+
         cameras[index].ResetView();
     }
 
@@ -504,6 +522,11 @@ public class MultiCraneGameManager : MonoBehaviour
 
     private void StartRound()
     {
+        for (int i = 0; i < 2; i++)
+        {
+            cameraAutoReturnTriggered[i] = false;
+        }
+        
         remaining = playTimeLimit;
 
         foreach (CraneUnit crane in cranes)
