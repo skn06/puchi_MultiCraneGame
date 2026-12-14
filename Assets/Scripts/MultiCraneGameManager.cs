@@ -12,11 +12,16 @@ public class MultiCraneGameManager : MonoBehaviour
     [SerializeField] private float readyTime = 0.7f;
     [SerializeField] private float startTextTime = 0.9f;
 
+    [Tooltip("START表示から操作解禁・計時開始までの待ち時間 [秒]")]
+    [SerializeField, Min(0f)]
+    private float startInputDelay = 0.15f;
+
     private enum Phase
     {
         Menu,
         Preparing,
         Ready,
+        Starting,
         Playing,
         RoundResult,
         FinalResult
@@ -51,7 +56,7 @@ public class MultiCraneGameManager : MonoBehaviour
 
     private int selectedRow;
     private int difficultyIndex;
-    private int playOptionIndex;
+    private int playOptionIndex = 1;
     private int roundNumber;
     private int totalRounds;
     private int lastConfirmFrame = -1;
@@ -84,6 +89,9 @@ public class MultiCraneGameManager : MonoBehaviour
 
     [SerializeField]
     private Color operationFrameColor = Color.green;
+
+    [SerializeField]
+    private Color automaticFrameColor = Color.yellow;
 
     private readonly bool[] controllerOperationActive =
         new bool[2];
@@ -293,6 +301,19 @@ public class MultiCraneGameManager : MonoBehaviour
                 readyElapsed += Time.deltaTime;
 
                 if (readyElapsed >= readyTime)
+                {
+                    readyElapsed = 0f;
+                    phase = Phase.Starting;
+                }
+
+                break;
+
+            case Phase.Starting:
+
+                // START表示を先行させ、その後に操作と計時を開始する。
+                readyElapsed += Time.deltaTime;
+
+                if (readyElapsed >= startInputDelay)
                     StartRound();
 
                 break;
@@ -489,7 +510,8 @@ public class MultiCraneGameManager : MonoBehaviour
             crane.StartSharedPlay(remaining);
 
         phase = Phase.Playing;
-        startTextRemaining = startTextTime;
+        startTextRemaining = Mathf.Max(
+            0f, startTextTime - readyElapsed);
 
         SetPlayInput(true);
     }
@@ -800,7 +822,7 @@ public class MultiCraneGameManager : MonoBehaviour
     }
 
     private void DrawOperationFrame(
-        Rect area, float thickness)
+        Rect area, float thickness, Color color)
     {
         thickness = Mathf.Min(
             thickness,
@@ -810,7 +832,7 @@ public class MultiCraneGameManager : MonoBehaviour
         if (thickness <= 0f) return;
 
         Color previous = GUI.color;
-        GUI.color = operationFrameColor;
+        GUI.color = color;
 
         GUI.DrawTexture(
             new Rect(area.x, area.y,
@@ -949,14 +971,34 @@ public class MultiCraneGameManager : MonoBehaviour
             float cameraHeight =
                 Screen.height - topBarHeight - bottomBarHeight;
 
-            // 操作中のクレーンに緑枠を表示。
+            // 手動操作中は緑、自動動作中は黄色（黄色を優先）。
             for (int i = 0; i < 2; i++)
             {
-                bool active = Application.IsPlaying(gameObject)
-                    ? IsOperationActive(i)
-                    : i == 0;
+                Color frameColor;
 
-                if (!active) continue;
+                if (!Application.IsPlaying(gameObject))
+                {
+                    // 編集モードでは両色をプレビューする。
+                    frameColor = i == 0
+                        ? operationFrameColor
+                        : automaticFrameColor;
+                }
+                else
+                {
+                    if (!InPlay || cranes[i] == null ||
+                        cranes[i].SharedResultComplete)
+                        continue;
+
+                    // 手動降下・時間切れによる降下の両方に対応。
+                    bool automatic = !cranes[i].SharedAwaitingDescent;
+
+                    if (!automatic && !IsOperationActive(i))
+                        continue;
+
+                    frameColor = automatic
+                        ? automaticFrameColor
+                        : operationFrameColor;
+                }
 
                 float frameX = i == 0
                     ? 0f
@@ -969,7 +1011,10 @@ public class MultiCraneGameManager : MonoBehaviour
                     cameraHeight
                 );
 
-                DrawOperationFrame(frameArea, frameThickness);
+                DrawOperationFrame(
+                    frameArea,
+                    frameThickness,
+                    frameColor);
             }
 
             // 中央の黒線。
@@ -1243,6 +1288,8 @@ public class MultiCraneGameManager : MonoBehaviour
             ? "PREPARING..."
             : phase == Phase.Ready
             ? "READY"
+            : phase == Phase.Starting
+            ? "START!"
             : startTextRemaining > 0f
             ? "START!"
             : "";
