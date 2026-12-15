@@ -68,6 +68,10 @@ public class CraneUnit : MonoBehaviour
     [Tooltip("景品を離してから失敗と判定するまでの待ち時間 [秒]")]
     [SerializeField, Min(0f)] private float prizeDetectionTimeout = 5f;
 
+    [Tooltip("爪が開き終わってから帰還を開始するまでの待ち時間 [秒]")]
+    [SerializeField, Min(0f)]
+    private float afterOpenReturnDelay = 0.7f;
+
     [Header("Contact Descent Settings")]
 
     [SerializeField]
@@ -165,6 +169,14 @@ public class CraneUnit : MonoBehaviour
 
     private bool sharedGameManaged;
 
+    private bool sharedPrizeCheckPending;
+    private float sharedPrizeCheckRemaining;
+
+    public bool SharedResultReady =>
+        !sharedPrizeCheckPending &&
+        (state == CraneState.ReturningHome ||
+         state == CraneState.ResultComplete);
+
     public bool SharedResultComplete =>
         state == CraneState.ResultComplete;
 
@@ -196,6 +208,9 @@ public class CraneUnit : MonoBehaviour
 
     public void PrepareSharedPlay(float minimumY)
     {
+        sharedPrizeCheckPending = false;
+        sharedPrizeCheckRemaining = 0f;
+
         if (!sharedGameManaged) return;
 
         if (resultDisplay != null)
@@ -372,6 +387,30 @@ public class CraneUnit : MonoBehaviour
     // → 待機 → 爪を開いて景品を解放、の自動動作を状態に応じて実行する。
     private void FixedUpdate()
     {
+        if (sharedPrizeCheckPending)
+        {
+            sharedPrizeCheckRemaining -= Time.fixedDeltaTime;
+
+            if (sharedPrizeCheckRemaining <= 0f)
+            {
+                sharedPrizeCheckPending = false;
+
+                if (detectedPrize != null)
+                {
+                    if (prizeResultPresenter != null)
+                        prizeResultPresenter.ShowPrize(detectedPrize);
+
+                    if (resultDisplay != null)
+                        resultDisplay.MoveForPrizeDisplay();
+                }
+                else
+                {
+                    if (resultDisplay != null)
+                        resultDisplay.ShowFailure();
+                }
+            }
+        }
+
         if (centerLifMag == null) return;
 
         float step = GetLocalStep(
@@ -865,17 +904,37 @@ public class CraneUnit : MonoBehaviour
                     }
 
                     state = CraneState.OpeningAtDropPoint;
+
+                    stateTimer = afterOpenReturnDelay;
                 }
 
                 break;
 
             case CraneState.OpeningAtDropPoint:
 
-                // 爪が完全に開いたら、景品が取出口へ入るのを待つ。
                 if (claw == null || !claw.IsMoving)
                 {
-                    state = CraneState.WaitingForPrizeDetection;
-                    stateTimer = prizeDetectionTimeout;
+                    if (sharedGameManaged)
+                    {
+                        stateTimer -= Time.fixedDeltaTime;
+
+                        if (stateTimer > 0f)
+                            break;
+
+                        sharedPrizeCheckPending = true;
+
+                        sharedPrizeCheckRemaining =
+                            detectedPrize != null
+                            ? beforePrizeDisplayDelay
+                            : prizeDetectionTimeout;
+
+                        state = CraneState.ReturningHome;
+                    }
+                    else
+                    {
+                        state = CraneState.WaitingForPrizeDetection;
+                        stateTimer = prizeDetectionTimeout;
+                    }
                 }
 
                 break;
@@ -1098,13 +1157,33 @@ public class CraneUnit : MonoBehaviour
     public void NotifyPrizeDetected(Rigidbody prize)
     {
         if (prize == null) return;
-
-        // すでに結果処理へ進んでいる場合は無視する。
         if (detectedPrize != null) return;
 
-        // 景品を落としている最中以外の誤判定を防ぐ。
-        if (state != CraneState.OpeningAtDropPoint
-            && state != CraneState.WaitingForPrizeDetection)
+        if (sharedGameManaged)
+        {
+            if (state != CraneState.OpeningAtDropPoint &&
+                !sharedPrizeCheckPending)
+            {
+                return;
+            }
+
+            detectedPrize = prize;
+
+            if (resultDisplay != null)
+                resultDisplay.ShowSuccess();
+
+            if (sharedPrizeCheckPending)
+            {
+                sharedPrizeCheckRemaining =
+                    beforePrizeDisplayDelay;
+            }
+
+            return;
+        }
+
+        // 従来の単独プレイ用処理。
+        if (state != CraneState.OpeningAtDropPoint &&
+            state != CraneState.WaitingForPrizeDetection)
         {
             return;
         }
@@ -1112,9 +1191,7 @@ public class CraneUnit : MonoBehaviour
         detectedPrize = prize;
 
         if (resultDisplay != null)
-        {
             resultDisplay.ShowSuccess();
-        }
 
         state = CraneState.WaitingBeforePrizeDisplay;
         stateTimer = beforePrizeDisplayDelay;

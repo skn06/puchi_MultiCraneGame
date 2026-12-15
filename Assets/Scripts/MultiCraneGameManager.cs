@@ -348,10 +348,19 @@ public class MultiCraneGameManager : MonoBehaviour
                 startTextRemaining = Mathf.Max(
                     0f, startTextRemaining - Time.deltaTime);
 
-                if (cranes[0].SharedResultComplete &&
-                    cranes[1].SharedResultComplete)
+                if (cranes[0].SharedResultReady &&
+                    cranes[1].SharedResultReady)
                 {
-                    FinishRound();
+                    resultReadyElapsed += Time.deltaTime;
+
+                    if (resultReadyElapsed >= resultDisplayDelay)
+                    {
+                        FinishRound();
+                    }
+                }
+                else
+                {
+                    resultReadyElapsed = 0f;
                 }
 
                 break;
@@ -410,6 +419,16 @@ public class MultiCraneGameManager : MonoBehaviour
             return;
 
         lastConfirmFrame = Time.frameCount;
+
+        // 結果表示中も帰還動作が終わるまでは、
+        // 次のプレイや設定画面へ移行させない。
+        if ((phase == Phase.RoundResult ||
+             phase == Phase.FinalResult) &&
+            (!cranes[0].SharedResultComplete ||
+             !cranes[1].SharedResultComplete))
+        {
+            return;
+        }
 
         if (phase == Phase.Menu)
         {
@@ -520,8 +539,16 @@ public class MultiCraneGameManager : MonoBehaviour
         phase = Phase.Preparing;
     }
 
+    [Header("Result Timing")]
+    [SerializeField, Min(0f)]
+    private float resultDisplayDelay = 0.3f;
+
+    private float resultReadyElapsed = 0f;
+
     private void StartRound()
     {
+        resultReadyElapsed = 0f;
+
         for (int i = 0; i < 2; i++)
         {
             cameraAutoReturnTriggered[i] = false;

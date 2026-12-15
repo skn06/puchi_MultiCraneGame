@@ -612,6 +612,8 @@ MonoBehaviour:
   joystickHorizontalAxis: JoyStick3MiniHorizontal
   joystickVerticalAxis: JoyStick3MiniVertical
   joystickResetButton: JoyStick3BlackButton
+  autoReturnOnDescent: 1
+  autoReturnDuration: 1.5
 --- !u!81 &377411278
 AudioListener:
   m_ObjectHideFlags: 0
@@ -648,9 +650,9 @@ Camera:
   m_NormalizedViewPortRect:
     serializedVersion: 2
     x: 0.5
-    y: 0.10713821
+    y: 0.100595415
     width: 0.5
-    height: 0.73053116
+    height: 0.7469873
   near clip plane: 0.3
   far clip plane: 1000
   field of view: 40
@@ -3313,6 +3315,8 @@ MonoBehaviour:
   joystickHorizontalAxis: JoyStick2MiniHorizontal
   joystickVerticalAxis: JoyStick2MiniVertical
   joystickResetButton: JoyStick2BlackButton
+  autoReturnOnDescent: 1
+  autoReturnDuration: 1.5
 --- !u!81 &1498824226
 AudioListener:
   m_ObjectHideFlags: 0
@@ -3349,9 +3353,9 @@ Camera:
   m_NormalizedViewPortRect:
     serializedVersion: 2
     x: 0
-    y: 0.10713821
+    y: 0.100595415
     width: 0.5
-    height: 0.73053116
+    height: 0.7469873
   near clip plane: 0.3
   far clip plane: 1000
   field of view: 40
@@ -3456,6 +3460,7 @@ MonoBehaviour:
   timerFontSize: 34
   playInfoY: 60
   playInfoFontSize: 18
+  resultDisplayDelay: 0.8
 --- !u!4 &1630283400
 Transform:
   m_ObjectHideFlags: 0

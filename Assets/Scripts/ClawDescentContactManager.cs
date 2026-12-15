@@ -99,6 +99,9 @@ public class ClawDescentContactManager : MonoBehaviour
     private float descentClearance = 0.001f;
 
     [SerializeField, Min(0f)]
+    private float stopSurfaceClearance = 0.1f;    
+
+    [SerializeField, Min(0f)]
     private float contactApproachTolerance = 0.002f;
 
     [SerializeField, Min(0f)]
@@ -186,7 +189,10 @@ public class ClawDescentContactManager : MonoBehaviour
                 halfExtents,
                 direction,
                 t.rotation,
-                maxDistance,
+                maxDistance + Mathf.Max(
+                    descentClearance,
+                    stopSurfaceClearance
+                ),
                 Physics.AllLayers,
                 QueryTriggerInteraction.Collide
             );
@@ -227,10 +233,22 @@ public class ClawDescentContactManager : MonoBehaviour
                     hit.distance <= descentClearance + contactApproachTolerance)
                     continue;
 
+                float clearance = IsPrizeCollider(other)
+                    ? descentClearance
+                    : stopSurfaceClearance;
+
+                float allowedDistance = Mathf.Max(
+                    0f,
+                    hit.distance - clearance
+                );
+
+                if (allowedDistance > maxDistance)
+                    continue;
+
                 if (stopTarget == null
-                    || hit.distance < nearestDistance)
+                    || allowedDistance < nearestDistance)
                 {
-                    nearestDistance = hit.distance;
+                    nearestDistance = allowedDistance;
                     stopTarget = other;
 
                     LastPredictionWasFingerPrize =
@@ -244,7 +262,7 @@ public class ClawDescentContactManager : MonoBehaviour
 
         safeDistance = Mathf.Max(
             0f,
-            nearestDistance - descentClearance
+            nearestDistance
         );
 
         return true;

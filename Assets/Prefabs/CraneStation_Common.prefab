@@ -2328,8 +2328,20 @@ MonoBehaviour:
   claw2ClosedY: -36
   claw3ClosedY: -36
   rotationSpeed: 90
-  physicalClosingSpeed: 30
+  physicalClosingSpeed: 90
   maxGripPenetration: 0.005
+  useTorqueGrip: 1
+  closingTorque: 150
+  openingTorque: 500
+  fingerMass: 0.25
+  motorResponse: 15
+  torqueClosingTime: 3
+  torqueOpeningTime: 6
+  motorAngleTolerance: 1.5
+  reverseJointAngle: 0
+  torqueSettleTime: 0.1
+  torqueSettledAngularSpeed: 20
+  minContactClosingSpeed: 20
 --- !u!114 &8284332886648841558
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2364,6 +2376,7 @@ MonoBehaviour:
     m_Bits: 256
   showDebugLog: 0
   descentClearance: 0.001
+  stopSurfaceClearance: 0.1
   contactApproachTolerance: 0.002
   maxAllowedPrizePenetration: 0.01
 --- !u!1 &1454444123790284889
@@ -13147,8 +13160,9 @@ MonoBehaviour:
   afterCloseDelay: 1
   beforeMoveToDropDelay: 1
   beforeReleaseDelay: 1
-  beforePrizeDisplayDelay: 1.5
+  beforePrizeDisplayDelay: 0.3
   prizeDetectionTimeout: 5
+  afterOpenReturnDelay: 1.5
   enableTiltDescent: 1
   contactDescentSpeedRatio: 0.15
   contactSettleTime: 0.8
