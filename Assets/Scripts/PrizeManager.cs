@@ -37,6 +37,12 @@ public class PrizeManager : MonoBehaviour
         [Min(0.005f)] public float dropHeight;
         [Min(0.1f)] public float maximumSpawnTop;
 
+        [Range(0f, 1f)]
+        public float minimumSpawnHeightRatio = 0.1f;
+
+        [Range(0f, 1f)]
+        public float maximumSpawnHeightRatio = 0.8f;
+
         public DifficultyLayout(
             int bears,
             int others,
@@ -119,6 +125,20 @@ public class PrizeManager : MonoBehaviour
 
     [SerializeField, Min(1)]
     private int maximumLayoutAttempts = 6;
+
+    [Header("Natural Drop Settings")]
+
+    [SerializeField, Min(0f)]
+    private float spawnSafetyMargin = 0.03f;
+
+    [SerializeField, Min(0f)]
+    private float naturalDropInterval = 0.12f;
+
+    [SerializeField, Min(1)]
+    private int naturalDropRetryLimit = 15;
+
+    private Coroutine naturalDropTestRoutine;
+    private bool naturalDropCompleted;
 
     [Header("Prize Selection")]
     [SerializeField, Min(1)] private int prizeCount = 5;
@@ -864,7 +884,37 @@ public class PrizeManager : MonoBehaviour
             return;
         }
 
-        TryPrepareRandomLayout(difficultyIndex);
+        // 前の配置テストが実行中なら停止する。
+        if (naturalDropTestRoutine != null)
+        {
+            StopCoroutine(naturalDropTestRoutine);
+            naturalDropTestRoutine = null;
+        }
+
+        naturalDropCompleted = false;
+
+        // EASYは既存の固定8点方式を維持する。
+        if (difficultyIndex == 0)
+        {
+            naturalDropCompleted =
+                TryPrepareRandomLayout(0);
+
+            return;
+        }
+
+        // NORMAL・HARDは自然落下方式。
+        naturalDropTestRoutine = StartCoroutine(
+            RunNaturalDropTest(difficultyIndex));
+    }
+
+    private System.Collections.IEnumerator
+        RunNaturalDropTest(int difficultyIndex)
+    {
+        yield return PrepareNaturalRandomLayout(
+            difficultyIndex,
+            success => naturalDropCompleted = success);
+
+        naturalDropTestRoutine = null;
     }
 
     [ContextMenu("Check Random Layout")]
@@ -873,19 +923,48 @@ public class PrizeManager : MonoBehaviour
         if (!Application.isPlaying)
             return;
 
-        bool settled =
-            AreActivePrizesSettled(0.15f, 0.4f);
+        if (!naturalDropCompleted)
+        {
+            Debug.LogWarning(
+                "景品生成が未完了、または失敗しています。");
+
+            return;
+        }
+
+        Physics.SyncTransforms();
+
+        int activeCount = 0;
+        int outsideCount = 0;
+
+        foreach (Rigidbody prize in selectedPrizes)
+        {
+            if (prize == null ||
+                !prize.gameObject.activeInHierarchy)
+                continue;
+
+            activeCount++;
+
+            // NORMAL・HARDは筐体外への逸脱のみ確認。
+            if (activeLayoutIndex != 0 &&
+                activeLayoutPlanner.IsOutsideNaturalCabinet(prize))
+            {
+                outsideCount++;
+
+                Debug.LogWarning(
+                    "筐体外への逸脱：" + prize.name);
+            }
+        }
 
         bool valid =
-            IsInitialRandomLayoutValid();
+            activeCount == activeLayoutExpectedCount &&
+            outsideCount == 0;
 
         Debug.Log(
             transform.parent.name +
             " / 配置検証：" +
             (valid ? "OK" : "NG") +
-            " / 静止：" +
-            (settled ? "OK" : "NG") +
-            " / 景品数：" + selectedPrizes.Count);
+            " / 景品数：" + activeCount +
+            " / 筐体外：" + outsideCount);
     }
 
     // 初期配置の条件を満たさない景品を再配置する。
@@ -997,7 +1076,6 @@ public class PrizeManager : MonoBehaviour
         return repaired == invalidPrizes.Count;
     }
 
-    [ContextMenu("Repair Random Layout")]
     private void RepairRandomLayoutTest()
     {
         if (!Application.isPlaying)
@@ -1012,6 +1090,281 @@ public class PrizeManager : MonoBehaviour
         }
 
         TryRepairInitialRandomLayout();
+    }
+
+    // 全原本景品から最大半径Xを取得する。
+    private bool TryCalculateMaximumPrizeRadius(
+        out float maximumRadius)
+    {
+        maximumRadius = 0f;
+
+        for (int i = 0; i < layoutSourceCount; i++)
+        {
+            Rigidbody prize = prizes[i];
+
+            if (prize == null)
+                continue;
+
+            prize.isKinematic = true;
+            prize.useGravity = false;
+            prize.detectCollisions = true;
+
+            prize.gameObject.SetActive(true);
+
+            bool success =
+                activeLayoutPlanner.TryGetNaturalRadius(
+                    prize, out float radius);
+
+            prize.gameObject.SetActive(false);
+            prize.detectCollisions = false;
+
+            if (!success)
+            {
+                Debug.LogWarning(
+                    "景品半径取得失敗：" + prize.name);
+
+                return false;
+            }
+
+            maximumRadius =
+                Mathf.Max(maximumRadius, radius);
+        }
+
+        return maximumRadius > 0f;
+    }
+
+    // NORMAL・HARDの自然落下方式。
+    public System.Collections.IEnumerator
+        PrepareNaturalRandomLayout(
+            int difficultyIndex,
+            System.Action<bool> completed)
+    {
+        naturalDropCompleted = false;
+
+        if (difficultyIndex != 1 &&
+            difficultyIndex != 2)
+        {
+            completed?.Invoke(false);
+            yield break;
+        }
+
+        DifficultyLayout layout =
+            difficultyIndex == 1
+                ? normalLayout
+                : hardLayout;
+
+        activeLayoutIndex = difficultyIndex;
+        activeLayoutSettings = layout;
+
+        activeLayoutExpectedCount =
+            layout.bearCount + layout.otherPrizeCount;
+
+        if (layout.bearCount < 0 ||
+            layout.otherPrizeCount < 0 ||
+            activeLayoutExpectedCount <= 0)
+        {
+            Debug.LogWarning("景品数の設定が不正です。");
+
+            completed?.Invoke(false);
+            yield break;
+        }
+
+        // 既存の固定Scale・物理設定を維持する。
+        ApplyDifficulty(layout.freezeInitialRotation);
+
+        ResetLayoutPool();
+        ResolvePlacementReferences();
+
+        activeLayoutPlanner =
+            new PrizeSpawnPlanner(floorTolerance);
+
+        if (!activeLayoutPlanner.Initialize(
+                placementCrane,
+                cabinetBody,
+                spawnPoints,
+                out string error))
+        {
+            Debug.LogError(error);
+
+            completed?.Invoke(false);
+            yield break;
+        }
+
+        // 全17原本景品から最大半径を計算する。
+        if (!TryCalculateMaximumPrizeRadius(
+                out float maximumRadius))
+        {
+            ResetLayoutPool();
+
+            completed?.Invoke(false);
+            yield break;
+        }
+
+        if (!activeLayoutPlanner.InitializeNaturalDropArea(
+                placementCrane,
+                cabinetBody,
+                maximumRadius,
+                spawnSafetyMargin,
+                layout.minimumSpawnHeightRatio,
+                layout.maximumSpawnHeightRatio))
+        {
+            ResetLayoutPool();
+
+            completed?.Invoke(false);
+            yield break;
+        }
+
+        List<int> selected = new List<int>();
+
+        // 既存の抽選・重複制限・複製処理を使用する。
+        if (!TryDrawLayoutCategory(
+                true,
+                layout.bearCount,
+                bearDuplicateRules,
+                selected) ||
+            !TryDrawLayoutCategory(
+                false,
+                layout.otherPrizeCount,
+                otherPrizeDuplicateRules,
+                selected))
+        {
+            ResetLayoutPool();
+
+            completed?.Invoke(false);
+            yield break;
+        }
+
+        Shuffle(selected);
+
+        prizesVisible = true;
+
+        List<Rigidbody> released =
+            new List<Rigidbody>();
+
+        foreach (int i in selected)
+        {
+            Rigidbody prize = prizes[i];
+
+            prize.isKinematic = true;
+            prize.useGravity = false;
+            prize.detectCollisions = true;
+
+            if (layout.randomizeFullRotation)
+            {
+                prize.transform.rotation =
+                    Random.rotationUniform *
+                    originalWorldRotations[i];
+            }
+            else if (randomizeYRotation)
+            {
+                prize.transform.rotation =
+                    Quaternion.AngleAxis(
+                        Random.Range(0f, 360f),
+                        Vector3.up)
+                    * originalWorldRotations[i];
+            }
+
+            bool placed = false;
+
+            for (int retry = 0;
+                 retry < naturalDropRetryLimit;
+                 retry++)
+            {
+                List<Bounds> occupied =
+                    new List<Bounds>();
+
+                Physics.SyncTransforms();
+
+                // 既に落下中の景品の現在位置を取得する。
+                foreach (Rigidbody other in released)
+                {
+                    if (activeLayoutPlanner.TryGetPlacementBounds(
+                            other, out Bounds bounds))
+                    {
+                        occupied.Add(bounds);
+                    }
+                }
+
+                prize.gameObject.SetActive(true);
+
+                if (activeLayoutPlanner.TryPlaceNaturalDrop(
+                        prize,
+                        occupied,
+                        maximumPlacementAttempts))
+                {
+                    placed = true;
+                    break;
+                }
+
+                prize.gameObject.SetActive(false);
+
+                // 他の景品が少し移動してから再試行する。
+                yield return new WaitForSeconds(0.08f);
+            }
+
+            if (!placed)
+            {
+                Debug.LogWarning(
+                    "自然落下位置の探索失敗：" +
+                    prize.name +
+                    " / 生成済み：" + released.Count);
+
+                ResetLayoutPool();
+
+                completed?.Invoke(false);
+                yield break;
+            }
+
+            ApplyPrizePhysics(i);
+
+            prize.constraints =
+                layout.freezeInitialRotation
+                    ? RigidbodyConstraints.FreezeRotation
+                    : RigidbodyConstraints.None;
+
+            Physics.SyncTransforms();
+
+            prize.detectCollisions =
+                originalDetectCollisions[i];
+
+            prize.useGravity =
+                originalUseGravity[i];
+
+            prize.isKinematic =
+                originalIsKinematic[i];
+
+            if (!prize.isKinematic)
+            {
+                prize.velocity = Vector3.zero;
+                prize.angularVelocity = Vector3.zero;
+            }
+
+            released.Add(prize);
+
+            Debug.Log(
+                transform.parent.name +
+                " / 自然落下：" + prize.name +
+                " / " + released.Count +
+                " / " + selected.Count);
+
+            // 完全静止は待たず、次の景品を落下させる。
+            if (released.Count < selected.Count)
+            {
+                yield return new WaitForSeconds(
+                    naturalDropInterval);
+            }
+        }
+
+        naturalDropCompleted = true;
+
+        Debug.Log(
+            transform.parent.name +
+            " / 自然落下生成完了：合計 " +
+            released.Count +
+            " / クマ " + layout.bearCount +
+            " / その他 " + layout.otherPrizeCount);
+
+        completed?.Invoke(true);
     }
 
     private void Awake()

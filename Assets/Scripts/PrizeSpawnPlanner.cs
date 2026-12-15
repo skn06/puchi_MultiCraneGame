@@ -382,6 +382,296 @@ public sealed class PrizeSpawnPlanner
         return false;
     }
 
+    // 自然落下方式で使用する筐体内側の範囲。
+    private float naturalMinX;
+    private float naturalMaxX;
+    private float naturalMinZ;
+    private float naturalMaxZ;
+
+    private float naturalMinY;
+    private float naturalMaxY;
+
+    private float naturalRadius;
+    private Bounds naturalCabinetBounds;
+
+    private readonly List<Bounds> naturalExclusions =
+        new List<Bounds>();
+
+    // 景品全体を囲む安全側の半径を取得する。
+    public bool TryGetNaturalRadius(
+        Rigidbody prize,
+        out float radius)
+    {
+        radius = 0f;
+
+        Physics.SyncTransforms();
+
+        if (!TryPrizeBounds(prize, out Bounds bounds))
+            return false;
+
+        radius = bounds.extents.magnitude;
+
+        return radius > 0f;
+    }
+
+    // 壁・柱・取出口から自然落下可能範囲を計算する。
+    public bool InitializeNaturalDropArea(
+        CraneUnit crane,
+        Transform body,
+        float maximumRadius,
+        float safetyMargin,
+        float minimumHeightRatio,
+        float maximumHeightRatio)
+    {
+        Transform walls =
+            body.Find("BodyColliders/PrizeWalls");
+
+        if (walls == null)
+        {
+            Debug.LogError("PrizeWallsが見つかりません。");
+            return false;
+        }
+
+        string[] wallNames =
+        {
+            "PrizeWall_Front",
+            "PrizeWall_Back",
+            "PrizeWall_Left",
+            "PrizeWall_Right"
+        };
+
+        List<Bounds> wallBounds =
+            new List<Bounds>();
+
+        foreach (string wallName in wallNames)
+        {
+            Transform wall = walls.Find(wallName);
+
+            if (wall == null ||
+                !IsSolid(wall.GetComponent<Collider>()))
+            {
+                Debug.LogError(
+                    "壁Collider取得失敗：" + wallName);
+
+                return false;
+            }
+
+            wallBounds.Add(
+                GetFrameBounds(
+                    wall.GetComponent<Collider>()));
+        }
+
+        Bounds minXWall = wallBounds[0];
+        Bounds maxXWall = wallBounds[0];
+        Bounds minZWall = wallBounds[0];
+        Bounds maxZWall = wallBounds[0];
+
+        naturalCabinetBounds = wallBounds[0];
+
+        float ceilingY = crane.transform.position.y;
+
+        foreach (Bounds wall in wallBounds)
+        {
+            if (wall.center.x < minXWall.center.x)
+                minXWall = wall;
+
+            if (wall.center.x > maxXWall.center.x)
+                maxXWall = wall;
+
+            if (wall.center.z < minZWall.center.z)
+                minZWall = wall;
+
+            if (wall.center.z > maxZWall.center.z)
+                maxZWall = wall;
+
+            naturalCabinetBounds.Encapsulate(wall);
+
+            ceilingY = Mathf.Min(
+                ceilingY, wall.max.y);
+        }
+
+        naturalRadius =
+            maximumRadius + Mathf.Max(0f, safetyMargin);
+
+        // 壁の内側から最大半径分だけ離す。
+        naturalMinX = minXWall.max.x + naturalRadius;
+        naturalMaxX = maxXWall.min.x - naturalRadius;
+
+        naturalMinZ = minZWall.max.z + naturalRadius;
+        naturalMaxZ = maxZWall.min.z - naturalRadius;
+
+        // 床と上部から最大半径分だけ離す。
+        float safeBottom = floorY + naturalRadius;
+        float safeTop = ceilingY - naturalRadius;
+
+        if (naturalMaxX <= naturalMinX ||
+            naturalMaxZ <= naturalMinZ ||
+            safeTop <= safeBottom)
+        {
+            Debug.LogWarning(
+                "自然落下範囲を確保できません。" +
+                " / 最大半径：" +
+                maximumRadius.ToString("F3") +
+                " / 床Y：" + floorY.ToString("F3") +
+                " / 上限Y：" + ceilingY.ToString("F3"));
+
+            return false;
+        }
+
+        naturalMinY = Mathf.Lerp(
+            safeBottom,
+            safeTop,
+            Mathf.Clamp01(minimumHeightRatio));
+
+        naturalMaxY = Mathf.Lerp(
+            safeBottom,
+            safeTop,
+            Mathf.Clamp01(maximumHeightRatio));
+
+        if (naturalMaxY < naturalMinY)
+        {
+            Debug.LogWarning(
+                "自然落下高さの設定が不正です。");
+
+            return false;
+        }
+
+        naturalExclusions.Clear();
+
+        // 取出口の直上を生成禁止範囲にする。
+        naturalExclusions.AddRange(exitAreas);
+
+        // 四隅の柱も生成禁止範囲にする。
+        foreach (Transform child in walls)
+        {
+            if (!child.name.StartsWith("PrizePillar_"))
+                continue;
+
+            foreach (Collider c in
+                     child.GetComponentsInChildren<Collider>(true))
+            {
+                if (IsSolid(c))
+                    naturalExclusions.Add(GetFrameBounds(c));
+            }
+        }
+
+        Debug.Log(
+            crane.name +
+            " / 自然落下範囲" +
+            " / 最大半径X：" +
+            maximumRadius.ToString("F3") +
+            " / 幅：" +
+            (naturalMaxX - naturalMinX).ToString("F3") +
+            " / 奥行：" +
+            (naturalMaxZ - naturalMinZ).ToString("F3") +
+            " / 落下中心高さ（床基準）：" +
+            (naturalMinY - floorY).ToString("F3") +
+            " ～ " +
+            (naturalMaxY - floorY).ToString("F3")
+        );
+
+        return true;
+    }
+
+    // 自然落下を開始できるランダムな位置を探す。
+    public bool TryPlaceNaturalDrop(
+        Rigidbody prize,
+        List<Bounds> occupied,
+        int attempts)
+    {
+        Physics.SyncTransforms();
+
+        if (!TryPrizeBounds(prize, out Bounds current))
+            return false;
+
+        for (int n = 0; n < Mathf.Max(1, attempts); n++)
+        {
+            Bounds candidate = new Bounds(
+                new Vector3(
+                    Random.Range(naturalMinX, naturalMaxX),
+                    Random.Range(naturalMinY, naturalMaxY),
+                    Random.Range(naturalMinZ, naturalMaxZ)),
+                current.size
+            );
+
+            // 最大半径Xを基準にした水平判定範囲。
+            Bounds safetyBounds = new Bounds(
+                candidate.center,
+                new Vector3(
+                    naturalRadius * 2f,
+                    current.size.y,
+                    naturalRadius * 2f));
+
+            bool blocked = false;
+
+            // 取出口・柱の付近には生成しない。
+            foreach (Bounds exclusion in naturalExclusions)
+            {
+                if (OverlapXZ(
+                        safetyBounds, exclusion, 0f))
+                {
+                    blocked = true;
+                    break;
+                }
+            }
+
+            if (blocked || !HasFloor(candidate))
+                continue;
+
+            // 壁・ハンド本体等との初期貫通を防ぐ。
+            foreach (Bounds obstacle in obstacles)
+            {
+                if (Overlap3D(candidate, obstacle))
+                {
+                    blocked = true;
+                    break;
+                }
+            }
+
+            if (blocked)
+                continue;
+
+            // 既に落下中・配置済みの景品との
+            // 初期貫通を防ぐ。
+            foreach (Bounds other in occupied)
+            {
+                if (Overlap3D(candidate, other))
+                {
+                    blocked = true;
+                    break;
+                }
+            }
+
+            if (blocked)
+                continue;
+
+            prize.transform.position +=
+                FrameDeltaToWorld(
+                    candidate.center - current.center);
+
+            Physics.SyncTransforms();
+
+            return true;
+        }
+
+        return false;
+    }
+
+    // 筐体外へ完全に逸脱していないか確認する。
+    // ハンドの可動域は判定に使用しない。
+    public bool IsOutsideNaturalCabinet(Rigidbody prize)
+    {
+        if (prize == null ||
+            !TryPrizeBounds(prize, out Bounds b))
+            return true;
+
+        return
+            b.max.x < naturalCabinetBounds.min.x ||
+            b.min.x > naturalCabinetBounds.max.x ||
+            b.max.z < naturalCabinetBounds.min.z ||
+            b.min.z > naturalCabinetBounds.max.z;
+    }
+
     // 条件を満たすランダムな配置位置を探す。
     public bool TryPlace(
         Rigidbody prize,
