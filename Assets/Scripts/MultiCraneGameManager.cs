@@ -8,7 +8,6 @@ public class MultiCraneGameManager : MonoBehaviour
     [Header("Time Settings")]
     [SerializeField] private float playTimeLimit = 15f;
     [SerializeField] private float minimumPrepareTime = 1.5f;
-    [SerializeField] private float stableTime = 0.5f;
     [SerializeField] private float readyTime = 0.7f;
     [SerializeField] private float startTextTime = 0.9f;
 
@@ -46,6 +45,14 @@ public class MultiCraneGameManager : MonoBehaviour
 
     private readonly int[] playOptions = { 1, 3, 5 };
 
+
+    private readonly string[] difficultyNames =
+    {
+        "EASY",
+        "NORMAL",
+        "HARD"
+    };    
+
     private readonly List<string>[] totals =
     {
         new List<string>(),
@@ -63,7 +70,13 @@ public class MultiCraneGameManager : MonoBehaviour
 
     private float remaining;
     private float prepareElapsed;
-    private float stableElapsed;
+
+    private readonly bool[] layoutFinished =
+        new bool[2];
+
+    private readonly bool[] layoutSucceeded =
+        new bool[2];
+
     private float readyElapsed;
     private float startTextRemaining;
 
@@ -257,6 +270,9 @@ public class MultiCraneGameManager : MonoBehaviour
                 if (Input.GetKeyDown(KeyCode.Alpha2))
                     SelectDifficulty(1);
 
+                if (Input.GetKeyDown(KeyCode.Alpha3))
+                    SelectDifficulty(2);
+
                 if (Input.GetKeyDown(KeyCode.UpArrow))
                     MoveMenu(0, 1);
 
@@ -277,21 +293,37 @@ public class MultiCraneGameManager : MonoBehaviour
 
             case Phase.Preparing:
 
+                // 両台の景品生成完了を待つ。
+                if (!layoutFinished[0] ||
+                    !layoutFinished[1])
+                {
+                    break;
+                }
+
+                // 生成に失敗した状態では開始しない。
+                if (!layoutSucceeded[0] ||
+                    !layoutSucceeded[1])
+                {
+                    Debug.LogWarning(
+                        "景品生成失敗：設定画面へ戻ります。");
+
+                    foreach (PrizeManager manager in prizeManagers)
+                    {
+                        manager.SetPrizesActive(false);
+                    }
+
+                    selectedRow = 0;
+                    remaining = playTimeLimit;
+
+                    phase = Phase.Menu;
+
+                    break;
+                }
+
+                // 完全静止ではなく一定時間だけ待機する。
                 prepareElapsed += Time.deltaTime;
 
-                bool settled =
-                    prizeManagers[0].AreActivePrizesSettled(
-                        0.15f, 0.4f)
-                    &&
-                    prizeManagers[1].AreActivePrizesSettled(
-                        0.15f, 0.4f);
-
-                stableElapsed = settled
-                    ? stableElapsed + Time.deltaTime
-                    : 0f;
-
-                if (prepareElapsed >= minimumPrepareTime &&
-                    stableElapsed >= stableTime)
+                if (prepareElapsed >= minimumPrepareTime)
                 {
                     readyElapsed = 0f;
                     phase = Phase.Ready;
@@ -393,7 +425,8 @@ public class MultiCraneGameManager : MonoBehaviour
         {
             difficultyIndex = Mathf.Clamp(
                 difficultyIndex +
-                (int)Mathf.Sign(horizontal), 0, 1);
+                (int)Mathf.Sign(horizontal),
+                0, difficultyNames.Length - 1);
         }
         else
         {
@@ -408,7 +441,8 @@ public class MultiCraneGameManager : MonoBehaviour
     {
         if (!Application.IsPlaying(gameObject) || phase != Phase.Menu) return;
 
-        difficultyIndex = Mathf.Clamp(index, 0, 1);
+        difficultyIndex = Mathf.Clamp(
+            index, 0, difficultyNames.Length - 1);
     }
 
     // 赤ボタン相当：状態に応じて決定・次プレイ。
@@ -438,13 +472,9 @@ public class MultiCraneGameManager : MonoBehaviour
             foreach (List<string> list in totals)
                 list.Clear();
 
-            for (int i = 0; i < 2; i++)
-            {
-                difficulties[i].PrepareSharedDifficulty(
-                    difficultyIndex == 0);
-            }
-
             BeginPreparation();
+
+            BeginSessionLayout();
         }
         else if (phase == Phase.RoundResult)
         {
@@ -520,6 +550,54 @@ public class MultiCraneGameManager : MonoBehaviour
         cameras[index].ResetView();
     }
 
+    // 新しいゲームの開始時だけ景品を生成する。
+    private void BeginSessionLayout()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            layoutFinished[i] = false;
+            layoutSucceeded[i] = false;
+        }
+
+        // 両台のハンド・降下設定を先に適用する。
+        for (int i = 0; i < 2; i++)
+        {
+            difficulties[i].PrepareSharedDifficulty(
+                difficultyIndex == 0,
+                false);
+        }
+
+        // 左右独立で景品を生成する。
+        for (int i = 0; i < 2; i++)
+        {
+            int stationIndex = i;
+
+            if (difficultyIndex == 0)
+            {
+                layoutSucceeded[i] =
+                    prizeManagers[i]
+                        .TryPrepareRandomLayout(0);
+
+                layoutFinished[i] = true;
+            }
+            else
+            {
+                StartCoroutine(
+                    prizeManagers[i]
+                        .PrepareNaturalRandomLayout(
+                            difficultyIndex,
+                            success =>
+                            {
+                                layoutSucceeded[stationIndex] =
+                                    success;
+
+                                layoutFinished[stationIndex] =
+                                    true;
+                            }));
+            }
+        }
+    }
+
     private void BeginPreparation()
     {
         if (roundNumber == 1)
@@ -531,7 +609,6 @@ public class MultiCraneGameManager : MonoBehaviour
 
         remaining = playTimeLimit;
         prepareElapsed = 0f;
-        stableElapsed = 0f;
 
         foreach (CraneOrbitCamera camera in cameras)
             camera.ResetView();
@@ -1223,11 +1300,21 @@ public class MultiCraneGameManager : MonoBehaviour
             "DIFFICULTY",
             selectedRow == 0 ? selectedStyle : mainStyle);
 
+        string difficultyChoices = "";
+
+        for (int i = 0; i < difficultyNames.Length; i++)
+        {
+            string choice =
+                (i + 1) + " " + difficultyNames[i];
+
+            difficultyChoices += i == difficultyIndex
+                ? "[ " + choice + " ]    "
+                : choice + "    ";
+        }
+
         GUI.Label(
             new Rect(250, 245, 500, 45),
-            difficultyIndex == 0
-                ? "[ 1 EASY ]     2 NORMAL"
-                : "1 EASY     [ 2 NORMAL ]",
+            difficultyChoices,
             mainStyle);
 
         GUI.Label(
@@ -1336,7 +1423,7 @@ public class MultiCraneGameManager : MonoBehaviour
                 : "PLAY " + roundNumber
                     + " / " + totalRounds
                     + "    "
-                    + (difficultyIndex == 0 ? "EASY" : "NORMAL"),
+                    + difficultyNames[difficultyIndex],
             playInfoLabelStyle
         );
 

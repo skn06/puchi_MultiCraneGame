@@ -48,6 +48,12 @@ public class DifficultyManager : MonoBehaviour
 
     public void PrepareSharedDifficulty(bool easy)
     {
+        PrepareSharedDifficulty(easy, true);
+    }
+
+    public void PrepareSharedDifficulty(
+        bool easy, bool generatePrizes)
+    {
         crane.PrepareSharedPlay(
             easy ? easyMinY : normalMinY);
 
@@ -55,6 +61,9 @@ public class DifficultyManager : MonoBehaviour
 
         clawScaleRoot.localScale =
             Vector3.one * clawScale;
+
+        if (!generatePrizes)
+            return;
 
         prizeManager.SetPrizesActive(true);
         prizeManager.ResetAndRandomizePrizes();
