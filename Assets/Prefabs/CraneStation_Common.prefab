@@ -817,9 +817,9 @@ MonoBehaviour:
     dynamicFriction: 0.85
     bounciness: 0.4
   - prizeType: Dice
-    massMultiplier: 1.73
-    staticFriction: 0.4
-    dynamicFriction: 0.3
+    massMultiplier: 1.35
+    staticFriction: 0.65
+    dynamicFriction: 0.55
     bounciness: 0.15
   - prizeType: RubiksCube
     massMultiplier: 1.54
