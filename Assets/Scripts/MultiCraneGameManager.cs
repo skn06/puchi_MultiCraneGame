@@ -650,23 +650,58 @@ public class MultiCraneGameManager : MonoBehaviour
     {
         SetPlayInput(false);
 
+        foreach (CraneUnit crane in cranes)
+        {
+            crane.CollectSharedPrizesAtResult();
+        }
+
         for (int i = 0; i < 2; i++)
         {
             roundStartIndex[i] = prizeImages[i].Count;
             roundGetCount[i] = 0;
 
-            Rigidbody prize =
-                cranes[i].SharedDetectedPrize;
+            IReadOnlyList<Rigidbody> acquiredPrizes =
+                cranes[i].SharedDetectedPrizes;
 
-            roundPrize[i] =
-                prize != null
-                ? prize.name.Replace("Prize_", "")
-                : null;
+            roundPrize[i] = null;
 
-            RecordPrize(i, prize);
-
-            if (roundGetCount[i] > 0)
+            // 取得した景品を1個ずつ撮影・記録する。
+            for (int j = 0; j < acquiredPrizes.Count; j++)
             {
+                Rigidbody prize = acquiredPrizes[j];
+
+                if (prize == null)
+                    continue;
+
+                if (roundPrize[i] == null)
+                {
+                    roundPrize[i] =
+                        prize.name.Replace("Prize_", "");
+                }
+
+                cranes[i].PresentSharedPrizeForSnapshot(
+                    prize
+                );
+
+                RecordPrize(i, prize);
+
+                // 最後の景品以外は撮影後に非表示。
+                if (j < acquiredPrizes.Count - 1)
+                {
+                    cranes[i].HideSharedPrizeAfterSnapshot(
+                        prize
+                    );
+                }
+            }
+
+            // 1個も取れなかった操作だけ×を記録する。
+            if (roundGetCount[i] == 0)
+            {
+                RecordPrize(i, null);
+            }
+            else
+            {
+                // 成功回数は取得数ではなく操作単位。
                 totalSuccessfulOperations++;
             }
         }

@@ -499,7 +499,7 @@ BoxCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 384534729882799070}
-  m_Material: {fileID: 13400000, guid: d1cba90f476cae149bbb7c8dac5632d1, type: 2}
+  m_Material: {fileID: 13400000, guid: 9c106d73397a74040970d6d694a73758, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -745,11 +745,79 @@ MonoBehaviour:
   - {fileID: 4126136224849182901}
   - {fileID: 5650649221951940138}
   prizeCount: 5
-  randomizePrizeSelection: 0
-  testStartIndex: 15
+  randomizePrizeSelection: 1
+  testStartIndex: 6
   randomizeOnStart: 1
   randomizeYRotation: 1
   freezeInitialRotation: 0
+  referencePrizeScale: 0.4
+  massSizeExponent: 3
+  prizePhysicsProfiles:
+  - prizeType: TeddyRight
+    massMultiplier: 0.7
+    staticFriction: 1
+    dynamicFriction: 0.9
+    bounciness: 0
+  - prizeType: Soccer
+    massMultiplier: 1
+    staticFriction: 0.8
+    dynamicFriction: 0.7
+    bounciness: 0.3
+  - prizeType: Baseball
+    massMultiplier: 1.1
+    staticFriction: 0.7
+    dynamicFriction: 0.6
+    bounciness: 0.2
+  - prizeType: Basketball
+    massMultiplier: 1.2
+    staticFriction: 0.9
+    dynamicFriction: 0.8
+    bounciness: 0.4
+  - prizeType: BlueBowlingBall
+    massMultiplier: 2
+    staticFriction: 0.3
+    dynamicFriction: 0.2
+    bounciness: 0.05
+  - prizeType: OrangeBowlingBall
+    massMultiplier: 2
+    staticFriction: 0.3
+    dynamicFriction: 0.2
+    bounciness: 0.05
+  - prizeType: Golf
+    massMultiplier: 1.2
+    staticFriction: 0.4
+    dynamicFriction: 0.3
+    bounciness: 0.4
+  - prizeType: Tennis
+    massMultiplier: 0.6
+    staticFriction: 0.9
+    dynamicFriction: 0.8
+    bounciness: 0.3
+  - prizeType: Volleyball
+    massMultiplier: 0.8
+    staticFriction: 0.7
+    dynamicFriction: 0.6
+    bounciness: 0.3
+  - prizeType: Football
+    massMultiplier: 1
+    staticFriction: 0.9
+    dynamicFriction: 0.8
+    bounciness: 0.2
+  - prizeType: Dice
+    massMultiplier: 1.3
+    staticFriction: 0.5
+    dynamicFriction: 0.4
+    bounciness: 0.1
+  - prizeType: RubiksCube
+    massMultiplier: 1.2
+    staticFriction: 0.5
+    dynamicFriction: 0.4
+    bounciness: 0.05
+  - prizeType: Pyraminx
+    massMultiplier: 0.9
+    staticFriction: 0.5
+    dynamicFriction: 0.4
+    bounciness: 0.05
 --- !u!1 &683985003429512976
 GameObject:
   m_ObjectHideFlags: 0
@@ -2636,7 +2704,7 @@ MeshCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1580733218347310215}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: 7064cbf557c88814b9701ac37092f6a0, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -6324,6 +6392,59 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.00013581238, y: 0.00022030341, z: 0.0006855859}
   m_Center: {x: -0.000021567683, y: 1.82531e-10, z: 0.00061908277}
+--- !u!1 &3692211398383947888
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6118329760480713152}
+  - component: {fileID: 7004901229836236168}
+  m_Layer: 0
+  m_Name: PrizePillar_BackRight
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6118329760480713152
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3692211398383947888}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3440289648280673302}
+  m_RootOrder: -1
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &7004901229836236168
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3692211398383947888}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.008, y: 0.01, z: 0.13}
+  m_Center: {x: -0.046, y: 0.045, z: 0.12}
 --- !u!1 &3708577068720704853
 GameObject:
   m_ObjectHideFlags: 0
@@ -8376,6 +8497,10 @@ Transform:
   - {fileID: 6866775046180019904}
   - {fileID: 7447441401181181777}
   - {fileID: 6335469823375424154}
+  - {fileID: 5568714571284291256}
+  - {fileID: 6173572866996467756}
+  - {fileID: 4851411138297991889}
+  - {fileID: 6118329760480713152}
   m_Father: {fileID: 5028732749900038491}
   m_RootOrder: -1
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -10884,6 +11009,59 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.00013581241, y: 0.00014062312, z: 0.0005823353}
   m_Center: {x: -0.000021567212, y: 0.00003984022, z: 0.00067070645}
+--- !u!1 &6096552906147985789
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6173572866996467756}
+  - component: {fileID: 5382181925140519243}
+  m_Layer: 0
+  m_Name: PrizePillar_FrontRight
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6173572866996467756
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6096552906147985789}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3440289648280673302}
+  m_RootOrder: -1
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &5382181925140519243
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6096552906147985789}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.008, y: 0.01, z: 0.13}
+  m_Center: {x: -0.046, y: -0.045, z: 0.12}
 --- !u!1 &6114516111100416804
 GameObject:
   m_ObjectHideFlags: 0
@@ -12642,6 +12820,59 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &7014285610794872797
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4851411138297991889}
+  - component: {fileID: 3015107774705116011}
+  m_Layer: 0
+  m_Name: PrizePillar_BackLeft
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4851411138297991889
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7014285610794872797}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3440289648280673302}
+  m_RootOrder: -1
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &3015107774705116011
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7014285610794872797}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.008, y: 0.01, z: 0.13}
+  m_Center: {x: 0.046, y: 0.045, z: 0.12}
 --- !u!1 &7094340168786481088
 GameObject:
   m_ObjectHideFlags: 0
@@ -12735,6 +12966,59 @@ AudioListener:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7094340168786481088}
   m_Enabled: 0
+--- !u!1 &7112237854117280705
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5568714571284291256}
+  - component: {fileID: 813128523881677710}
+  m_Layer: 0
+  m_Name: PrizePillar_FrontLeft
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5568714571284291256
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7112237854117280705}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3440289648280673302}
+  m_RootOrder: -1
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &813128523881677710
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7112237854117280705}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.008, y: 0.01, z: 0.13}
+  m_Center: {x: 0.046, y: -0.045, z: 0.12}
 --- !u!1 &7121988412429401143
 GameObject:
   m_ObjectHideFlags: 0
@@ -12866,7 +13150,7 @@ BoxCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7132202368427509516}
-  m_Material: {fileID: 13400000, guid: d1cba90f476cae149bbb7c8dac5632d1, type: 2}
+  m_Material: {fileID: 13400000, guid: 9c106d73397a74040970d6d694a73758, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -13178,6 +13462,7 @@ MonoBehaviour:
   maxX: 0.185
   minY: -7.5
   maxY: 1.5
+  finalPrizeSettleWait: 0.7
 --- !u!1 &7307239825836188273
 GameObject:
   m_ObjectHideFlags: 0
@@ -14489,7 +14774,7 @@ BoxCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7766863072321399198}
-  m_Material: {fileID: 13400000, guid: d1cba90f476cae149bbb7c8dac5632d1, type: 2}
+  m_Material: {fileID: 13400000, guid: 9c106d73397a74040970d6d694a73758, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0

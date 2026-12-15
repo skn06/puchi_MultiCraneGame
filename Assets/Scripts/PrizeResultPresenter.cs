@@ -53,8 +53,11 @@ public class PrizeResultPresenter : MonoBehaviour
         Vector3 originalWorldScale = prizeTransform.lossyScale;
 
         // 結果表示中は物理演算を止める。
-        prize.velocity = Vector3.zero;
-        prize.angularVelocity = Vector3.zero;
+        if (!prize.isKinematic)
+        {
+            prize.velocity = Vector3.zero;
+            prize.angularVelocity = Vector3.zero;
+        }
         prize.useGravity = false;
         prize.isKinematic = true;
         prize.detectCollisions = false;

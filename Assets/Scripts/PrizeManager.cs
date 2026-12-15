@@ -22,6 +22,83 @@ public class PrizeManager : MonoBehaviour
     [Header("Initial Pose Settings")]
     [SerializeField] private bool freezeInitialRotation = false;
 
+    [System.Serializable]
+    private class PrizePhysicsProfile
+    {
+        public string prizeType;
+
+        [Min(0.01f)]
+        public float massMultiplier = 1f;
+
+        [Min(0f)]
+        public float staticFriction = 0.6f;
+
+        [Min(0f)]
+        public float dynamicFriction = 0.5f;
+
+        [Range(0f, 1f)]
+        public float bounciness = 0f;
+
+        public PrizePhysicsProfile(
+            string type,
+            float mass,
+            float staticMu,
+            float dynamicMu,
+            float bounce)
+        {
+            prizeType = type;
+            massMultiplier = mass;
+            staticFriction = staticMu;
+            dynamicFriction = dynamicMu;
+            bounciness = bounce;
+        }
+    }
+
+    [Header("Prize Physics Settings")]
+
+    [SerializeField, Min(0.01f)]
+    private float referencePrizeScale = 0.4f;
+
+    [SerializeField, Range(0f, 3f)]
+    private float massSizeExponent = 3f;
+
+    [SerializeField]
+    private PrizePhysicsProfile[] prizePhysicsProfiles =
+        CreateDefaultPhysicsProfiles();
+
+    private float[] originalMasses;
+
+    private readonly Dictionary<PrizePhysicsProfile, PhysicMaterial>
+        runtimePrizeMaterials =
+            new Dictionary<PrizePhysicsProfile, PhysicMaterial>();
+
+    private static PrizePhysicsProfile[] CreateDefaultPhysicsProfiles()
+    {
+        return new PrizePhysicsProfile[]
+        {
+            new PrizePhysicsProfile("Bear",              0.7f, 1.0f, 0.9f, 0f),
+            new PrizePhysicsProfile("Soccer",            1.0f, 0.8f, 0.7f, 0.3f),
+            new PrizePhysicsProfile("Baseball",          1.1f, 0.7f, 0.6f, 0.2f),
+            new PrizePhysicsProfile("Basketball",        1.2f, 0.9f, 0.8f, 0.4f),
+            new PrizePhysicsProfile("BlueBowlingBall",   2.0f, 0.3f, 0.2f, 0.05f),
+            new PrizePhysicsProfile("OrangeBowlingBall", 2.0f, 0.3f, 0.2f, 0.05f),
+            new PrizePhysicsProfile("Golf",              1.2f, 0.4f, 0.3f, 0.4f),
+            new PrizePhysicsProfile("Tennis",            0.6f, 0.9f, 0.8f, 0.3f),
+            new PrizePhysicsProfile("Volleyball",        0.8f, 0.7f, 0.6f, 0.3f),
+            new PrizePhysicsProfile("Football",          1.0f, 0.9f, 0.8f, 0.2f),
+            new PrizePhysicsProfile("Dice",              1.3f, 0.5f, 0.4f, 0.1f),
+            new PrizePhysicsProfile("RubiksCube",        1.2f, 0.5f, 0.4f, 0.05f),
+            new PrizePhysicsProfile("Pyraminx",          0.9f, 0.5f, 0.4f, 0.05f)
+        };
+    }
+
+    [ContextMenu("Initialize Prize Physics Profiles")]
+    private void InitializePrizePhysicsProfiles()
+    {
+        prizePhysicsProfiles =
+            CreateDefaultPhysicsProfiles();
+    }
+
     private Transform[] originalParents;
     private Vector3[] originalLocalScales;
     private Quaternion[] originalWorldRotations;
@@ -108,6 +185,7 @@ public class PrizeManager : MonoBehaviour
         int count = prizes.Length;
 
         originalParents = new Transform[count];
+        originalMasses = new float[count];
         originalLocalScales = new Vector3[count];
         originalWorldRotations = new Quaternion[count];
 
@@ -126,6 +204,7 @@ public class PrizeManager : MonoBehaviour
             originalWorldRotations[i] = prizeTransform.rotation;
 
             originalUseGravity[i] = prizes[i].useGravity;
+            originalMasses[i] = prizes[i].mass;            
             originalIsKinematic[i] = prizes[i].isKinematic;
             originalDetectCollisions[i] = prizes[i].detectCollisions;
         }
@@ -244,6 +323,8 @@ public class PrizeManager : MonoBehaviour
         {
             Rigidbody prize = prizes[i];
 
+            ApplyPrizePhysics(i);
+
             prize.constraints = freezeInitialRotation
                 ? RigidbodyConstraints.FreezeRotation
                 : RigidbodyConstraints.None;
@@ -259,6 +340,124 @@ public class PrizeManager : MonoBehaviour
         Physics.SyncTransforms();
 
         Debug.Log("出現景品数：" + count);
+    }
+
+    private PrizePhysicsProfile FindPhysicsProfile(
+        Rigidbody prize)
+    {
+        string prizeName = prize.name;
+
+        if (prizeName.StartsWith(
+            "Prize_",
+            System.StringComparison.OrdinalIgnoreCase))
+        {
+            prizeName = prizeName.Substring(6);
+        }
+
+        foreach (PrizePhysicsProfile profile in prizePhysicsProfiles)
+        {
+            if (profile == null ||
+                string.IsNullOrEmpty(profile.prizeType))
+                continue;
+
+            if (prizeName.StartsWith(
+                profile.prizeType,
+                System.StringComparison.OrdinalIgnoreCase))
+            {
+                return profile;
+            }
+        }
+
+        return null;
+    }
+
+    private void ApplyPrizePhysics(int index)
+    {
+        Rigidbody prize = prizes[index];
+
+        if (prize == null) return;
+
+        PrizePhysicsProfile profile =
+            FindPhysicsProfile(prize);
+
+        if (profile == null)
+        {
+            Debug.LogWarning(
+                "景品の物理設定が未登録：" + prize.name
+            );
+
+            return;
+        }
+
+        // 基準サイズに対する倍率から質量を計算する。
+        float sizeRatio =
+            Mathf.Abs(prize.transform.localScale.x)
+            / Mathf.Max(0.01f, referencePrizeScale);
+
+        prize.mass = Mathf.Max(
+            0.01f,
+            originalMasses[index]
+            * profile.massMultiplier
+            * Mathf.Pow(sizeRatio, massSizeExponent)
+        );
+
+        // 同じ種類の景品は共通の摩擦材を使用する。
+        if (!runtimePrizeMaterials.TryGetValue(
+            profile, out PhysicMaterial material))
+        {
+            material = new PhysicMaterial(
+                "PrizePhysics_" + profile.prizeType
+            );
+
+            runtimePrizeMaterials.Add(profile, material);
+        }
+
+        material.staticFriction =
+            profile.staticFriction;
+
+        material.dynamicFriction =
+            profile.dynamicFriction;
+
+        material.bounciness =
+            profile.bounciness;
+
+        material.frictionCombine =
+            PhysicMaterialCombine.Average;
+
+        material.bounceCombine =
+            PhysicMaterialCombine.Average;
+
+        Collider[] colliders =
+            prize.GetComponentsInChildren<Collider>(true);
+
+        foreach (Collider collider in colliders)
+        {
+            if (collider.isTrigger)
+                continue;
+
+            Rigidbody owner =
+                collider.GetComponentInParent<Rigidbody>(true);
+
+            if (owner != prize)
+                continue;
+
+            collider.sharedMaterial = material;
+        }
+
+        prize.ResetCenterOfMass();
+        prize.ResetInertiaTensor();
+    }
+
+    private void OnDestroy()
+    {
+        foreach (PhysicMaterial material
+            in runtimePrizeMaterials.Values)
+        {
+            if (material != null)
+                Destroy(material);
+        }
+
+        runtimePrizeMaterials.Clear();
     }
 
     private static void Shuffle<T>(List<T> list)

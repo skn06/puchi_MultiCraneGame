@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -164,6 +165,14 @@ public class CraneUnit : MonoBehaviour
     // 取得した景品。
     private Rigidbody detectedPrize;
 
+    private readonly List<Rigidbody> sharedDetectedPrizes =
+        new List<Rigidbody>();
+
+    [Tooltip("帰還開始後、景品の落下が終わるまでの待機時間 [秒]")]
+    [UnityEngine.Serialization.FormerlySerializedAs("additionalPrizeWait")]
+    [SerializeField, Min(0f)]
+    private float finalPrizeSettleWait = 0.7f;   
+
     // UI表示用に現在の残り時間を取得できるようにする。
     public float RemainingPlayTime => remainingPlayTime;
 
@@ -196,6 +205,59 @@ public class CraneUnit : MonoBehaviour
 
     public Rigidbody SharedDetectedPrize => detectedPrize;
 
+    public IReadOnlyList<Rigidbody> SharedDetectedPrizes =>
+        sharedDetectedPrizes;
+
+    public bool CanAcceptPrizeDetection =>
+        !sharedGameManaged &&
+        detectedPrize == null &&
+        (state == CraneState.OpeningAtDropPoint ||
+         state == CraneState.WaitingForPrizeDetection);
+
+    public void CollectSharedPrizesAtResult()
+    {
+        sharedDetectedPrizes.Clear();
+
+        if (prizeExitDetector != null)
+        {
+            prizeExitDetector.CollectPrizesInExit(
+                sharedDetectedPrizes
+            );
+        }
+
+        detectedPrize =
+            sharedDetectedPrizes.Count > 0
+            ? sharedDetectedPrizes[0]
+            : null;
+
+        if (resultDisplay != null)
+        {
+            if (sharedDetectedPrizes.Count > 0)
+                resultDisplay.ShowSuccess();
+            else
+                resultDisplay.ShowFailure();
+        }
+    }
+
+    public void PresentSharedPrizeForSnapshot(
+        Rigidbody prize)
+    {
+        if (prizeResultPresenter == null) return;
+
+        prizeResultPresenter.RestorePrizeLayer();
+        prizeResultPresenter.ShowPrize(prize);
+    }
+
+    public void HideSharedPrizeAfterSnapshot(
+        Rigidbody prize)
+    {
+        if (prizeResultPresenter != null)
+            prizeResultPresenter.RestorePrizeLayer();
+
+        if (prize != null)
+            prize.gameObject.SetActive(false);
+    }    
+
     public string SharedStatus => state.ToString();
 
     public float StandaloneTimeLimit => playTimeLimit;
@@ -222,8 +284,13 @@ public class CraneUnit : MonoBehaviour
         if (prizeResultPresenter != null)
             prizeResultPresenter.RestorePrizeLayer();
 
-        if (detectedPrize != null)
-            detectedPrize.gameObject.SetActive(false);
+        foreach (Rigidbody prize in sharedDetectedPrizes)
+        {
+            if (prize != null)
+                prize.gameObject.SetActive(false);
+        }
+
+        sharedDetectedPrizes.Clear();
 
         detectedPrize = null;
         minY = minimumY;
@@ -389,25 +456,12 @@ public class CraneUnit : MonoBehaviour
     {
         if (sharedPrizeCheckPending)
         {
-            sharedPrizeCheckRemaining -= Time.fixedDeltaTime;
+            sharedPrizeCheckRemaining -=
+                Time.fixedDeltaTime;
 
             if (sharedPrizeCheckRemaining <= 0f)
             {
                 sharedPrizeCheckPending = false;
-
-                if (detectedPrize != null)
-                {
-                    if (prizeResultPresenter != null)
-                        prizeResultPresenter.ShowPrize(detectedPrize);
-
-                    if (resultDisplay != null)
-                        resultDisplay.MoveForPrizeDisplay();
-                }
-                else
-                {
-                    if (resultDisplay != null)
-                        resultDisplay.ShowFailure();
-                }
             }
         }
 
@@ -903,7 +957,7 @@ public class CraneUnit : MonoBehaviour
                         prizeGrabber.Release();
                     }
 
-                    state = CraneState.OpeningAtDropPoint;
+                    state = CraneState.OpeningAtDropPoint;                
 
                     stateTimer = afterOpenReturnDelay;
                 }
@@ -924,9 +978,7 @@ public class CraneUnit : MonoBehaviour
                         sharedPrizeCheckPending = true;
 
                         sharedPrizeCheckRemaining =
-                            detectedPrize != null
-                            ? beforePrizeDisplayDelay
-                            : prizeDetectionTimeout;
+                            finalPrizeSettleWait;
 
                         state = CraneState.ReturningHome;
                     }
@@ -1156,32 +1208,12 @@ public class CraneUnit : MonoBehaviour
     // 景品が取出口へ入ったら取得成功を表示する。
     public void NotifyPrizeDetected(Rigidbody prize)
     {
+        // 共有プレイでは結果確定時に一括取得する。
+        if (sharedGameManaged) return;
+
         if (prize == null) return;
         if (detectedPrize != null) return;
 
-        if (sharedGameManaged)
-        {
-            if (state != CraneState.OpeningAtDropPoint &&
-                !sharedPrizeCheckPending)
-            {
-                return;
-            }
-
-            detectedPrize = prize;
-
-            if (resultDisplay != null)
-                resultDisplay.ShowSuccess();
-
-            if (sharedPrizeCheckPending)
-            {
-                sharedPrizeCheckRemaining =
-                    beforePrizeDisplayDelay;
-            }
-
-            return;
-        }
-
-        // 従来の単独プレイ用処理。
         if (state != CraneState.OpeningAtDropPoint &&
             state != CraneState.WaitingForPrizeDetection)
         {
