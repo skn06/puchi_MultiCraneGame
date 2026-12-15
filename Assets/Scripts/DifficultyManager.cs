@@ -1,5 +1,5 @@
-
 using UnityEngine;
+using UnityEngine.Serialization;
 
 [DisallowMultipleComponent]
 public class DifficultyManager : MonoBehaviour
@@ -9,14 +9,15 @@ public class DifficultyManager : MonoBehaviour
     [SerializeField] private CraneUnit crane;
     [SerializeField] private Transform clawScaleRoot;
 
+    [Header("Common Settings")]
+    [FormerlySerializedAs("easyClawScale")]
+    [SerializeField, Min(0.01f)]
+    private float clawScale = 1.65f;
+
     [Header("EASY")]
-    [SerializeField] private float easyPrizeScale = 0.55f;
-    [SerializeField] private float easyClawScale = 1.65f;
     [SerializeField] private float easyMinY = -7.15f;
 
     [Header("NORMAL")]
-    [SerializeField] private float normalPrizeScale = 0.4f;
-    [SerializeField] private float normalClawScale = 1.4f;
     [SerializeField] private float normalMinY = -7.5f;
 
     [Header("Keyboard")]
@@ -50,64 +51,49 @@ public class DifficultyManager : MonoBehaviour
         crane.PrepareSharedPlay(
             easy ? easyMinY : normalMinY);
 
-        prizeManager.ApplyDifficulty(
-            easy ? easyPrizeScale : normalPrizeScale,
-            easy);
+        prizeManager.ApplyDifficulty(easy);
 
         clawScaleRoot.localScale =
-            Vector3.one *
-            (easy ? easyClawScale : normalClawScale);
+            Vector3.one * clawScale;
 
         prizeManager.SetPrizesActive(true);
         prizeManager.ResetAndRandomizePrizes();
     }
 
-    // EASYを選択する。
     public void SelectEasy()
     {
         ApplyDifficulty(
-            easyPrizeScale,
-            easyClawScale,
             easyMinY,
             true
         );
     }
 
-    // NORMALを選択する。
     public void SelectNormal()
     {
         ApplyDifficulty(
-            normalPrizeScale,
-            normalClawScale,
             normalMinY,
             false
         );
     }
 
-    // 難易度に応じた設定を適用する。
     private void ApplyDifficulty(
-        float prizeScale,
-        float clawScale,
         float minimumY,
         bool freezeRotation)
     {
         if (difficultySelected) return;
 
-        // 景品のサイズと初期姿勢を設定。
+        // 種類別固定サイズと初期回転制限を適用。
         prizeManager.ApplyDifficulty(
-            prizeScale,
             freezeRotation
         );
 
-        // 爪のサイズを変更。
+        // 全難易度で共通の爪サイズを適用。
         clawScaleRoot.localScale =
             Vector3.one * clawScale;
 
-        // 景品を表示してランダム配置・落下。
         prizeManager.SetPrizesActive(true);
         prizeManager.ResetAndRandomizePrizes();
 
-        // 降下下限を設定してゲーム開始。
         crane.BeginFirstGame(minimumY);
 
         difficultySelected = true;

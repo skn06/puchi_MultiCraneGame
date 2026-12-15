@@ -7,6 +7,21 @@ public class PrizeManager : MonoBehaviour
     [Header("Prizes")]
     [SerializeField] private Rigidbody[] prizes;
 
+    [Header("Fixed Prize Scales")]
+    [SerializeField, Min(0.01f)] private float bearScale = 0.55f;
+    [SerializeField, Min(0.01f)] private float soccerScale = 0.55f;
+    [SerializeField, Min(0.01f)] private float baseballScale = 0.45f;
+    [SerializeField, Min(0.01f)] private float basketballScale = 0.65f;
+    [SerializeField, Min(0.01f)] private float blueBowlingBallScale = 0.65f;
+    [SerializeField, Min(0.01f)] private float orangeBowlingBallScale = 0.65f;
+    [SerializeField, Min(0.01f)] private float golfScale = 0.35f;
+    [SerializeField, Min(0.01f)] private float tennisScale = 0.40f;
+    [SerializeField, Min(0.01f)] private float volleyballScale = 0.55f;
+    [SerializeField, Min(0.01f)] private float footballScale = 0.75f;
+    [SerializeField, Min(0.01f)] private float diceScale = 0.55f;
+    [SerializeField, Min(0.01f)] private float rubiksCubeScale = 0.55f;
+    [SerializeField, Min(0.01f)] private float pyraminxScale = 0.55f;
+
     [Header("Spawn Points")]
     [SerializeField] private Transform[] spawnPoints;
 
@@ -161,9 +176,7 @@ public class PrizeManager : MonoBehaviour
         }
     }
 
-    public void ApplyDifficulty(
-        float prizeScale,
-        bool freezeRotation)
+    public void ApplyDifficulty(bool freezeRotation)
     {
         freezeInitialRotation = freezeRotation;
 
@@ -171,11 +184,78 @@ public class PrizeManager : MonoBehaviour
         {
             if (prizes[i] == null) continue;
 
-            Vector3 scale = Vector3.one * prizeScale;
+            float fixedScale = GetFixedPrizeScale(prizes[i]);
+
+            Vector3 scale = Vector3.one * fixedScale;
 
             prizes[i].transform.localScale = scale;
             originalLocalScales[i] = scale;
         }
+    }
+
+    private float GetFixedPrizeScale(Rigidbody prize)
+    {
+        string prizeName = prize.name;
+
+        if (prizeName.StartsWith(
+            "Prize_",
+            System.StringComparison.OrdinalIgnoreCase))
+        {
+            prizeName = prizeName.Substring(6);
+        }
+
+        if (MatchesPrizeType(prizeName, "TeddyRight") ||
+            MatchesPrizeType(prizeName, "Bear"))
+            return bearScale;
+
+        if (MatchesPrizeType(prizeName, "Soccer"))
+            return soccerScale;
+
+        if (MatchesPrizeType(prizeName, "Baseball"))
+            return baseballScale;
+
+        if (MatchesPrizeType(prizeName, "Basketball"))
+            return basketballScale;
+
+        if (MatchesPrizeType(prizeName, "BlueBowlingBall"))
+            return blueBowlingBallScale;
+
+        if (MatchesPrizeType(prizeName, "OrangeBowlingBall"))
+            return orangeBowlingBallScale;
+
+        if (MatchesPrizeType(prizeName, "Golf"))
+            return golfScale;
+
+        if (MatchesPrizeType(prizeName, "Tennis"))
+            return tennisScale;
+
+        if (MatchesPrizeType(prizeName, "Volleyball"))
+            return volleyballScale;
+
+        if (MatchesPrizeType(prizeName, "Football"))
+            return footballScale;
+
+        if (MatchesPrizeType(prizeName, "Dice"))
+            return diceScale;
+
+        if (MatchesPrizeType(prizeName, "RubiksCube"))
+            return rubiksCubeScale;
+
+        if (MatchesPrizeType(prizeName, "Pyraminx"))
+            return pyraminxScale;
+
+        Debug.LogWarning(
+            "景品のサイズ設定が未登録：" + prize.name);
+
+        return 0.55f;
+    }
+
+    private static bool MatchesPrizeType(
+        string prizeName, string prizeType)
+    {
+        return prizeName.StartsWith(
+            prizeType,
+            System.StringComparison.OrdinalIgnoreCase);
     }
 
     private void SaveInitialPrizeSettings()
