@@ -1066,6 +1066,10 @@ public class CraneUnit : MonoBehaviour
                 " / 降下完了" +
                 " / 傾斜モード: " + tiltDescentActive +
                 " / 傾斜角度: " + tilt.ToString("F2") +
+                "° / ロープ角度: " +
+                handSuspension.RopeTiltAngle.ToString("F2") +
+                "° / ロープに対するハンド角度: " +
+                handSuspension.HandToRopeTiltAngle.ToString("F2") +
                 "° / ロープのたるみ: " +
                 handSuspension.RopeSlack.ToString("F3") +
                 " / 接触爪数: " +

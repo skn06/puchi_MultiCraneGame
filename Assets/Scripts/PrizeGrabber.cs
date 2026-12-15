@@ -10,6 +10,13 @@ public class PrizeGrabber : MonoBehaviour
     [SerializeField] private ClawContactSensor claw2Sensor;
     [SerializeField] private ClawContactSensor claw3Sensor;
 
+    [Header("Grip Mode")]
+
+    [SerializeField]
+    private bool usePhysicalGrip = true;
+
+    public bool UsesPhysicalGrip => usePhysicalGrip;
+
     private Rigidbody heldPrize;
 
     private Vector3 heldPositionOffset;
@@ -36,6 +43,9 @@ public class PrizeGrabber : MonoBehaviour
     // 2本以上の爪が同じ景品に触れていれば、その景品を保持する。
     public void TryGrab()
     {
+        // 物理把持では景品を強制固定しない。
+        if (usePhysicalGrip) return;
+        
         if (heldPrize != null || holdPoint == null) return;
 
         Rigidbody prize = FindGrabbablePrize();

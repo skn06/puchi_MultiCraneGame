@@ -28,6 +28,22 @@ public class CraneClaw : MonoBehaviour
 
     private bool isClosed = false;
 
+    [Header("Physical Grip Settings")]
+
+    [SerializeField, Min(0f)]
+    private float physicalClosingSpeed = 30f;
+
+    [SerializeField, Min(0f)]
+    private float maxGripPenetration = 0.005f;
+
+    private bool claw1Blocked;
+    private bool claw2Blocked;
+    private bool claw3Blocked;
+
+    private bool UsesPhysicalGrip =>
+        prizeGrabber != null &&
+        prizeGrabber.UsesPhysicalGrip;
+
     private PrizeGrabber prizeGrabber;
 
     private void Awake()
@@ -37,30 +53,63 @@ public class CraneClaw : MonoBehaviour
 
     private void FixedUpdate()
     {
-        // 景品保持中は、掴んだ時点の爪の角度を維持する。
-        if (isClosed && prizeGrabber != null && prizeGrabber.HasPrize)
+        if (isClosed &&
+            prizeGrabber != null &&
+            prizeGrabber.HasPrize)
             return;
 
-        float target1 = isClosed ? claw1ClosedY : claw1OpenY;
-        float target2 = isClosed ? claw2ClosedY : claw2OpenY;
-        float target3 = isClosed ? claw3ClosedY : claw3OpenY;
+        float target1 =
+            isClosed ? claw1ClosedY : claw1OpenY;
 
-        // 接触状態を毎回確認し、接触していない爪を動かす。
-        // 景品から離れた場合は閉じる動作を再開する。
-        if (!IsBlockedByPrize(claw1Sensor))
+        float target2 =
+            isClosed ? claw2ClosedY : claw2OpenY;
+
+        float target3 =
+            isClosed ? claw3ClosedY : claw3OpenY;
+
+        if (UsesPhysicalGrip)
         {
-            RotateTo(claw1Rotate, target1);
+            if (isClosed)
+            {
+                claw1Blocked = RotateWithContactLimit(
+                    claw1Rotate, claw1Sensor, target1);
+
+                claw2Blocked = RotateWithContactLimit(
+                    claw2Rotate, claw2Sensor, target2);
+
+                claw3Blocked = RotateWithContactLimit(
+                    claw3Rotate, claw3Sensor, target3);
+            }
+            else
+            {
+                RotateTo(claw1Rotate, target1);
+                RotateTo(claw2Rotate, target2);
+                RotateTo(claw3Rotate, target3);
+
+                claw1Blocked = false;
+                claw2Blocked = false;
+                claw3Blocked = false;
+            }
+
+            return;
         }
+
+        // 従来の固定方式。
+        if (isClosed)
+        {
+            claw1Sensor?.RefreshContacts();
+            claw2Sensor?.RefreshContacts();
+            claw3Sensor?.RefreshContacts();
+        }
+
+        if (!IsBlockedByPrize(claw1Sensor))
+            RotateTo(claw1Rotate, target1);
 
         if (!IsBlockedByPrize(claw2Sensor))
-        {
             RotateTo(claw2Rotate, target2);
-        }
 
         if (!IsBlockedByPrize(claw3Sensor))
-        {
             RotateTo(claw3Rotate, target3);
-        }
     }
 
     // 閉じる指令が出ていて、
@@ -70,6 +119,94 @@ public class CraneClaw : MonoBehaviour
         return isClosed &&
                sensor != null &&
                sensor.IsTouchingPrize;
+    }
+
+    private bool RotateWithContactLimit(
+        Transform target,
+        ClawContactSensor sensor,
+        float targetY)
+    {
+        if (target == null)
+            return true;
+
+        if (IsAtTarget(target, targetY))
+            return true;
+
+        float currentY = target.localEulerAngles.y;
+
+        float nextY = Mathf.MoveTowardsAngle(
+            currentY,
+            targetY,
+            physicalClosingSpeed * Time.fixedDeltaTime
+        );
+
+        float delta =
+            Mathf.DeltaAngle(currentY, nextY);
+
+        if (sensor == null)
+        {
+            target.localRotation =
+                Quaternion.Euler(0f, nextY, 0f);
+
+            return false;
+        }
+
+        float currentPenetration =
+            sensor.MeasurePrizePenetration();
+
+        float allowedPenetration = Mathf.Max(
+            maxGripPenetration,
+            currentPenetration
+        );
+
+        // 次の角度まで閉じられるか確認する。
+        target.localRotation =
+            Quaternion.Euler(0f, nextY, 0f);
+
+        if (sensor.MeasurePrizePenetration()
+            <= allowedPenetration)
+        {
+            return false;
+        }
+
+        // 食い込みすぎる場合は、
+        // 許容範囲内で閉じられる角度を探索する。
+        float lower = 0f;
+        float upper = 1f;
+
+        for (int i = 0; i < 6; i++)
+        {
+            float middle =
+                (lower + upper) * 0.5f;
+
+            target.localRotation =
+                Quaternion.Euler(
+                    0f,
+                    currentY + delta * middle,
+                    0f
+                );
+
+            if (sensor.MeasurePrizePenetration()
+                <= allowedPenetration)
+            {
+                lower = middle;
+            }
+            else
+            {
+                upper = middle;
+            }
+        }
+
+        target.localRotation =
+            Quaternion.Euler(
+                0f,
+                currentY + delta * lower,
+                0f
+            );
+
+        Physics.SyncTransforms();
+
+        return true;
     }
 
     private void RotateTo(Transform target, float targetY)
@@ -92,6 +229,19 @@ public class CraneClaw : MonoBehaviour
     {
         get
         {
+            if (UsesPhysicalGrip && isClosed)
+            {
+                return
+                    (!claw1Blocked &&
+                    !IsAtTarget(claw1Rotate, claw1ClosedY))
+                    ||
+                    (!claw2Blocked &&
+                    !IsAtTarget(claw2Rotate, claw2ClosedY))
+                    ||
+                    (!claw3Blocked &&
+                    !IsAtTarget(claw3Rotate, claw3ClosedY));
+            }
+
             // 景品保持中は爪の閉じる動作が完了している。
             if (isClosed && prizeGrabber != null && prizeGrabber.HasPrize)
                 return false;
@@ -113,8 +263,8 @@ public class CraneClaw : MonoBehaviour
                 !IsAtTarget(claw3Rotate, target3);
 
             return claw1Moving ||
-                   claw2Moving ||
-                   claw3Moving;
+                claw2Moving ||
+                claw3Moving;
         }
     }
 
@@ -149,6 +299,10 @@ public class CraneClaw : MonoBehaviour
 
     public void Close()
     {
+        claw1Blocked = false;
+        claw2Blocked = false;
+        claw3Blocked = false;
+
         isClosed = true;
     }
 }

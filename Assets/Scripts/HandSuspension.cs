@@ -68,6 +68,13 @@ public class HandSuspension : MonoBehaviour
 
     [Header("Horizontal Follow")]
     [SerializeField] private float horizontalSpring = 80f;
+
+    [SerializeField]
+    private bool allowRopeSwing = true;
+
+    [SerializeField, Range(0f, 1f)]
+    private float contactHorizontalFollowWeight = 0.1f;
+
     [SerializeField] private float horizontalDamper = 16f;
     [SerializeField] private float maxHorizontalAcceleration = 10f;
 
@@ -125,8 +132,14 @@ public class HandSuspension : MonoBehaviour
 
         // ロープの長さによって移動範囲を制限する。
         ropeJoint.xMotion = ConfigurableJointMotion.Limited;
-        ropeJoint.yMotion = ConfigurableJointMotion.Locked;
-        ropeJoint.zMotion = ConfigurableJointMotion.Locked;
+
+        ropeJoint.yMotion = allowRopeSwing
+            ? ConfigurableJointMotion.Limited
+            : ConfigurableJointMotion.Locked;
+
+        ropeJoint.zMotion = allowRopeSwing
+            ? ConfigurableJointMotion.Limited
+            : ConfigurableJointMotion.Locked;
 
         // Jointの主軸をハンドの垂直方向に設定する。
         ropeJoint.axis = Vector3.up;
@@ -169,6 +182,8 @@ public class HandSuspension : MonoBehaviour
         // ロープの送り出し速度に合わせて降下速度を調整する。
         LimitDescendingVelocity(previousLength);
         ApplyTiltControl();
+        
+        ApplyHorizontalFollow();
 
         // 通常操作・搬送中の垂直軸周りの回転を抑える。
         if (!contactTiltEnabled && yawDamping > 0f)
@@ -219,6 +234,18 @@ public class HandSuspension : MonoBehaviour
         if (value)
             tiltControlWeight = descentControlWeight;
     }
+
+    public float RopeTiltAngle =>
+        Vector3.Angle(
+            ropeTopPoint.position - transform.position,
+            Vector3.up
+        );
+
+    public float HandToRopeTiltAngle =>
+        Vector3.Angle(
+            transform.up,
+            ropeTopPoint.position - transform.position
+        );
 
     public float RopeSlack =>
         Mathf.Max(0f, CurrentRopeLength - ActualRopeLength);
@@ -384,20 +411,32 @@ public class HandSuspension : MonoBehaviour
     {
         Vector3 topPosition = ropeTopPoint.position;
 
-        // 台車の移動速度を取得する。
         Vector3 topVelocity =
             (topPosition - previousTopPosition)
             / Time.fixedDeltaTime;
 
         previousTopPosition = topPosition;
 
-        // 水平方向の位置のずれを計算する。
+        if (!allowRopeSwing)
+            return;
+
+        // 接触時は水平拘束を弱め、
+        // 上昇時には徐々に通常の制御へ戻す。
+        float weight = useDampedTiltControl
+            ? Mathf.Lerp(
+                contactHorizontalFollowWeight,
+                1f,
+                tiltControlWeight
+            )
+            : (contactTiltEnabled
+                ? contactHorizontalFollowWeight
+                : 1f);
+
         Vector3 offset =
             topPosition - handRigidbody.position;
 
         offset.y = 0f;
 
-        // 台車とハンドの速度差を計算する。
         Vector3 relativeVelocity =
             topVelocity -
             handRigidbody.GetPointVelocity(
@@ -406,12 +445,11 @@ public class HandSuspension : MonoBehaviour
 
         relativeVelocity.y = 0f;
 
-        // 位置のずれを修正し、揺れを減衰させる。
         Vector3 acceleration =
-            offset * horizontalSpring
-            + relativeVelocity * horizontalDamper;
+            offset * horizontalSpring * weight
+            + relativeVelocity * horizontalDamper
+                * Mathf.Sqrt(weight);
 
-        // 過剰な力が加わらないように制限する。
         acceleration = Vector3.ClampMagnitude(
             acceleration,
             maxHorizontalAcceleration
