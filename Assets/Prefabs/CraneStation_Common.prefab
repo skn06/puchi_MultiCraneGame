@@ -757,6 +757,60 @@ MonoBehaviour:
   - {fileID: 5844892973447699449}
   - {fileID: 4126136224849182901}
   - {fileID: 5650649221951940138}
+  easyLayout:
+    bearCount: 3
+    otherPrizeCount: 2
+    minimumPrizeGap: 0.3
+    allowStacking: 0
+    randomizeFullRotation: 0
+    freezeInitialRotation: 1
+    dropHeight: 0.05
+    maximumSpawnTop: 3
+  normalLayout:
+    bearCount: 5
+    otherPrizeCount: 7
+    minimumPrizeGap: 0.05
+    allowStacking: 1
+    randomizeFullRotation: 1
+    freezeInitialRotation: 0
+    dropHeight: 0.15
+    maximumSpawnTop: 3
+  hardLayout:
+    bearCount: 6
+    otherPrizeCount: 12
+    minimumPrizeGap: 0.05
+    allowStacking: 1
+    randomizeFullRotation: 1
+    freezeInitialRotation: 0
+    dropHeight: 0.25
+    maximumSpawnTop: 4.5
+  bearDuplicateRules:
+  - maxTotal: 4
+    maxDuplicates: 1
+  - maxTotal: 9
+    maxDuplicates: 2
+  - maxTotal: 14
+    maxDuplicates: 3
+  - maxTotal: 19
+    maxDuplicates: 4
+  - maxTotal: 24
+    maxDuplicates: 5
+  otherPrizeDuplicateRules:
+  - maxTotal: 7
+    maxDuplicates: 1
+  - maxTotal: 14
+    maxDuplicates: 2
+  - maxTotal: 21
+    maxDuplicates: 3
+  - maxTotal: 28
+    maxDuplicates: 4
+  - maxTotal: 35
+    maxDuplicates: 5
+  placementCrane: {fileID: 0}
+  cabinetBody: {fileID: 0}
+  floorTolerance: 0.1
+  maximumPlacementAttempts: 200
+  maximumLayoutAttempts: 6
   prizeCount: 8
   randomizePrizeSelection: 1
   testStartIndex: 12

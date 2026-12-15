@@ -1333,6 +1333,43 @@ public class CraneUnit : MonoBehaviour
             * Time.fixedDeltaTime / worldUnitsPerLocalUnit;
     }
 
+    // 景品配置用：ロープ上端の水平可動域を取得する。
+    public bool TryGetHorizontalTravel(
+        out Vector3 origin,
+        out Vector3 xSpan,
+        out Vector3 zSpan)
+    {
+        origin = Vector3.zero;
+        xSpan = Vector3.zero;
+        zSpan = Vector3.zero;
+
+        if (mainCrane == null || mainLifMag == null)
+            return false;
+
+        Transform ropeTop =
+            mainLifMag.Find("RopeTopPoint");
+
+        if (ropeTop == null)
+            return false;
+
+        Vector3 xUnit = mainLifMag.parent != null
+            ? mainLifMag.parent.TransformVector(Vector3.right)
+            : Vector3.right;
+
+        Vector3 zUnit = mainCrane.parent != null
+            ? mainCrane.parent.TransformVector(Vector3.forward)
+            : Vector3.forward;
+
+        origin = ropeTop.position
+            + xUnit * (minX - mainLifMag.localPosition.x)
+            + zUnit * (minZ - mainCrane.localPosition.z);
+
+        xSpan = xUnit * (maxX - minX);
+        zSpan = zUnit * (maxZ - minZ);
+
+        return true;
+    }    
+
     private void OnValidate()
     {
         if (minZ > maxZ) minZ = maxZ;
