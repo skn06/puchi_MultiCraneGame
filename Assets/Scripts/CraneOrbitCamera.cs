@@ -65,7 +65,23 @@ public class CraneOrbitCamera : MonoBehaviour
     [SerializeField, Min(0f)]
     private float autoReturnDuration = 1.5f;
 
+    [Tooltip("降下時の自動復帰先の水平角度")]
+    [SerializeField]
+    private float autoReturnYaw = 0f;
+
+    [Tooltip("降下時の自動復帰先の垂直角度")]
+    [SerializeField, Range(-89f, 89f)]
+    private float autoReturnPitch = 25f;
+
+    [Tooltip("降下時の自動復帰先の回転半径")]
+    [SerializeField, Min(0.01f)]
+    private float autoReturnRadius = 20f;
+
+    private float currentRadius;
+    private float autoReturnStartRadius;    
+
     private bool autoReturning;
+    private bool homeReturnFollowing;
     private float autoReturnElapsed;
     private float autoReturnStartYaw;
     private float autoReturnStartPitch;
@@ -86,7 +102,8 @@ public class CraneOrbitCamera : MonoBehaviour
 
         if (autoReturning)
         {
-            UpdateAutoReturn();
+            if (!homeReturnFollowing)
+                UpdateAutoReturn();
             return;
         }
 
@@ -166,6 +183,7 @@ public class CraneOrbitCamera : MonoBehaviour
     public void ResetView()
     {
         autoReturning = false;
+        homeReturnFollowing = false;
 
         yaw = initialYaw;
 
@@ -174,6 +192,8 @@ public class CraneOrbitCamera : MonoBehaviour
             minPitch,
             maxPitch
         );
+
+        currentRadius = radius;
 
         ApplyCameraPosition();
     }
@@ -189,24 +209,77 @@ public class CraneOrbitCamera : MonoBehaviour
         ApplyCameraPosition();
     }
 
+    public void FollowHomeReturn(float progress)
+    {
+        if (!homeReturnFollowing)
+        {
+            autoReturnStartYaw = yaw;
+            autoReturnStartPitch = pitch;
+            autoReturnStartRadius = currentRadius;
+
+            homeReturnFollowing = true;
+            autoReturning = true;
+        }
+
+        float t = Mathf.Clamp01(progress);
+        float smoothT = Mathf.SmoothStep(0f, 1f, t);
+
+        yaw = Mathf.Lerp(
+            autoReturnStartYaw,
+            initialYaw,
+            smoothT);
+
+        pitch = Mathf.Lerp(
+            autoReturnStartPitch,
+            Mathf.Clamp(initialPitch, minPitch, maxPitch),
+            smoothT);
+
+        currentRadius = Mathf.Lerp(
+            autoReturnStartRadius,
+            radius,
+            smoothT);
+
+        if (t >= 1f)
+            ResetView();
+    }
+
     public void BeginAutoReturn()
     {
         if (!autoReturnOnDescent || autoReturning)
             return;
 
+        float targetYaw = Mathf.Clamp(
+            autoReturnYaw,
+            initialYaw + minYawOffset,
+            initialYaw + maxYawOffset);
+
         float targetPitch = Mathf.Clamp(
-            initialPitch, minPitch, maxPitch);
+            autoReturnPitch,
+            minPitch,
+            maxPitch);
+
+        float targetRadius = Mathf.Max(
+            0.01f, autoReturnRadius);
 
         if (autoReturnDuration <= 0f ||
-            (Mathf.Approximately(yaw, initialYaw) &&
-            Mathf.Approximately(pitch, targetPitch)))
+            (Mathf.Approximately(yaw, targetYaw) &&
+             Mathf.Approximately(pitch, targetPitch) &&
+             Mathf.Approximately(
+                 currentRadius, targetRadius)))
         {
-            ResetView();
+            yaw = targetYaw;
+            pitch = targetPitch;
+            currentRadius = targetRadius;
+
+            autoReturning = false;
+            ApplyCameraPosition();
             return;
         }
 
         autoReturnStartYaw = yaw;
         autoReturnStartPitch = pitch;
+        autoReturnStartRadius = currentRadius;
+
         autoReturnElapsed = 0f;
         autoReturning = true;
     }
@@ -228,18 +301,38 @@ public class CraneOrbitCamera : MonoBehaviour
 
         float smoothT = Mathf.SmoothStep(0f, 1f, t);
 
+        float targetYaw = Mathf.Clamp(
+            autoReturnYaw,
+            initialYaw + minYawOffset,
+            initialYaw + maxYawOffset);
+
+        float targetPitch = Mathf.Clamp(
+            autoReturnPitch,
+            minPitch,
+            maxPitch);
+
+        float targetRadius = Mathf.Max(
+            0.01f, autoReturnRadius);
+
         yaw = Mathf.Lerp(
             autoReturnStartYaw,
-            initialYaw,
+            targetYaw,
             smoothT);
 
         pitch = Mathf.Lerp(
             autoReturnStartPitch,
-            Mathf.Clamp(initialPitch, minPitch, maxPitch),
+            targetPitch,
+            smoothT);
+
+        currentRadius = Mathf.Lerp(
+            autoReturnStartRadius,
+            targetRadius,
             smoothT);
 
         if (t >= 1f)
-            ResetView();
+        {
+            autoReturning = false;
+        }
     }
 
     private void ApplyCameraPosition()
@@ -253,7 +346,7 @@ public class CraneOrbitCamera : MonoBehaviour
             Mathf.Sin(yawRad) * Mathf.Cos(pitchRad),
             Mathf.Sin(pitchRad),
             Mathf.Cos(yawRad) * Mathf.Cos(pitchRad)
-        ) * radius;
+        ) * currentRadius;
 
         transform.position =
             orbitCenter.position + offset;

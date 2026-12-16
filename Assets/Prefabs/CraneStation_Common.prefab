@@ -780,8 +780,8 @@ MonoBehaviour:
     minimumSpawnHeightRatio: 0.8
     maximumSpawnHeightRatio: 1
   hardLayout:
-    bearCount: 10
-    otherPrizeCount: 16
+    bearCount: 5
+    otherPrizeCount: 5
     minimumPrizeGap: 0.15
     allowStacking: 1
     randomizeFullRotation: 1
@@ -845,8 +845,8 @@ MonoBehaviour:
     bounciness: 0.55
   - prizeType: Baseball
     massMultiplier: 2.67
-    staticFriction: 1.7
-    dynamicFriction: 1.6
+    staticFriction: 2.5
+    dynamicFriction: 2.4
     bounciness: 0.35
   - prizeType: Basketball
     massMultiplier: 0.75
@@ -865,13 +865,13 @@ MonoBehaviour:
     bounciness: 0.05
   - prizeType: Golf
     massMultiplier: 1.67
-    staticFriction: 1.65
-    dynamicFriction: 1.55
+    staticFriction: 2.5
+    dynamicFriction: 2.4
     bounciness: 0.1
   - prizeType: Tennis
     massMultiplier: 1.83
-    staticFriction: 1.9
-    dynamicFriction: 1.8
+    staticFriction: 2.8
+    dynamicFriction: 2.7
     bounciness: 0.1
   - prizeType: Volleyball
     massMultiplier: 0.77
@@ -895,8 +895,8 @@ MonoBehaviour:
     bounciness: 0.1
   - prizeType: Pyraminx
     massMultiplier: 1.15
-    staticFriction: 8
-    dynamicFriction: 7.8
+    staticFriction: 10
+    dynamicFriction: 9.9
     bounciness: 0.1
 --- !u!1 &683985003429512976
 GameObject:

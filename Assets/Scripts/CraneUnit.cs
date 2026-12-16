@@ -181,6 +181,46 @@ public class CraneUnit : MonoBehaviour
     private bool sharedPrizeCheckPending;
     private float sharedPrizeCheckRemaining;
 
+    private float homeReturnStartXDistance;
+    private float homeReturnStartZDistance;
+
+    public bool SharedHomeReturnStarted =>
+        state == CraneState.ReturningHome ||
+        state == CraneState.ResultComplete;
+
+    public float SharedHomeReturnProgress
+    {
+        get
+        {
+            if (state == CraneState.ResultComplete)
+                return 1f;
+
+            if (state != CraneState.ReturningHome)
+                return 0f;
+
+            float remainingX = Mathf.Abs(
+                mainLifMag.localPosition.x -
+                initialMainLifMagX);
+
+            float remainingZ = Mathf.Abs(
+                mainCrane.localPosition.z -
+                initialMainCraneZ);
+
+            float ratioX =
+                homeReturnStartXDistance > Mathf.Epsilon
+                ? remainingX / homeReturnStartXDistance
+                : 0f;
+
+            float ratioZ =
+                homeReturnStartZDistance > Mathf.Epsilon
+                ? remainingZ / homeReturnStartZDistance
+                : 0f;
+
+            return Mathf.Clamp01(
+                1f - Mathf.Max(ratioX, ratioZ));
+        }
+    }
+
     public bool SharedResultReady =>
         !sharedPrizeCheckPending &&
         (state == CraneState.ReturningHome ||
@@ -979,6 +1019,17 @@ public class CraneUnit : MonoBehaviour
 
                         sharedPrizeCheckRemaining =
                             finalPrizeSettleWait;
+
+
+                        homeReturnStartXDistance =
+                            Mathf.Abs(
+                                mainLifMag.localPosition.x -
+                                initialMainLifMagX);
+
+                        homeReturnStartZDistance =
+                            Mathf.Abs(
+                                mainCrane.localPosition.z -
+                                initialMainCraneZ);
 
                         state = CraneState.ReturningHome;
                     }

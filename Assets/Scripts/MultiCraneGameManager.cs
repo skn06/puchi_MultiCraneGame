@@ -61,6 +61,30 @@ public class MultiCraneGameManager : MonoBehaviour
 
     private readonly string[] roundPrize = new string[2];
 
+    private enum DefaultDifficultyOption
+    {
+        Easy = 0,
+        Normal = 1,
+        Hard = 2
+    }
+
+    private enum DefaultPlayCountOption
+    {
+        One = 0,
+        Three = 1,
+        Five = 2
+    }
+
+    [Header("Default Menu Settings")]
+
+    [SerializeField]
+    private DefaultDifficultyOption defaultDifficulty =
+        DefaultDifficultyOption.Normal;
+
+    [SerializeField]
+    private DefaultPlayCountOption defaultPlayCount =
+        DefaultPlayCountOption.Three;
+
     private int selectedRow;
     private int difficultyIndex;
     private int playOptionIndex = 1;
@@ -79,6 +103,9 @@ public class MultiCraneGameManager : MonoBehaviour
 
     private float readyElapsed;
     private float startTextRemaining;
+
+    private readonly bool[] cameraHomeReturnFinished =
+        new bool[2];
 
     private readonly bool[] cameraAutoReturnTriggered =
         new bool[2];
@@ -237,6 +264,10 @@ public class MultiCraneGameManager : MonoBehaviour
     {
         if (!Application.IsPlaying(gameObject)) return;
 
+        difficultyIndex = (int)defaultDifficulty;
+        playOptionIndex = (int)defaultPlayCount;
+        selectedRow = 0;
+
         remaining = playTimeLimit;
 
         foreach (PrizeManager manager in prizeManagers)
@@ -280,6 +311,27 @@ public class MultiCraneGameManager : MonoBehaviour
             {
                 if (IsOperationInputActive(i))
                     lastOperationInputTime[i] = Time.unscaledTime;
+            }
+        }
+
+        // 各ハンドの帰還進捗とカメラ移動を同期する。
+        if (phase == Phase.Playing ||
+            phase == Phase.RoundResult ||
+            phase == Phase.FinalResult)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                if (cameraHomeReturnFinished[i] ||
+                    !cranes[i].SharedHomeReturnStarted)
+                    continue;
+
+                float progress =
+                    cranes[i].SharedHomeReturnProgress;
+
+                cameras[i].FollowHomeReturn(progress);
+
+                if (progress >= 1f)
+                    cameraHomeReturnFinished[i] = true;
             }
         }
 
@@ -652,6 +704,7 @@ public class MultiCraneGameManager : MonoBehaviour
         for (int i = 0; i < 2; i++)
         {
             cameraAutoReturnTriggered[i] = false;
+            cameraHomeReturnFinished[i] = false;            
         }
         
         remaining = playTimeLimit;
