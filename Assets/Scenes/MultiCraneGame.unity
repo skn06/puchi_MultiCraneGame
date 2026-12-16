@@ -650,9 +650,9 @@ Camera:
   m_NormalizedViewPortRect:
     serializedVersion: 2
     x: 0.5
-    y: 0.100595415
+    y: 0.10627419
     width: 0.5
-    height: 0.7469873
+    height: 0.7327043
   near clip plane: 0.3
   far clip plane: 1000
   field of view: 40
@@ -3048,6 +3048,14 @@ PrefabInstance:
       propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 2442423041485548465, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
+      propertyPath: singlePrizeTest
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2442423041485548465, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
+      propertyPath: singleTestPrizeIndex
+      value: 6
+      objectReference: {fileID: 0}
     - target: {fileID: 2458111667052539134, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: m_ConstrainProportionsScale
       value: 0
@@ -3353,9 +3361,9 @@ Camera:
   m_NormalizedViewPortRect:
     serializedVersion: 2
     x: 0
-    y: 0.100595415
+    y: 0.10627419
     width: 0.5
-    height: 0.7469873
+    height: 0.7327043
   near clip plane: 0.3
   far clip plane: 1000
   field of view: 40
@@ -3439,7 +3447,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   playTimeLimit: 30
   minimumPrepareTime: 1.5
-  stableTime: 0.5
   readyTime: 0.7
   startTextTime: 0.9
   startInputDelay: 0.15
@@ -3984,6 +3991,22 @@ PrefabInstance:
     - target: {fileID: 925011391095385807, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: m_Name
       value: CraneStation1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2442423041485548465, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
+      propertyPath: singleTestYaw
+      value: 80
+      objectReference: {fileID: 0}
+    - target: {fileID: 2442423041485548465, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
+      propertyPath: singlePrizeTest
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2442423041485548465, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
+      propertyPath: singleTestPrizeIndex
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 2442423041485548465, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
+      propertyPath: singleTestSpawnPointIndex
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 4139943412416798125, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: inputMode

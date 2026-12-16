@@ -140,6 +140,20 @@ public class PrizeManager : MonoBehaviour
     private Coroutine naturalDropTestRoutine;
     private bool naturalDropCompleted;
 
+    [Header("Single Prize Test")]
+
+    [SerializeField]
+    private bool singlePrizeTest = false;
+
+    [SerializeField, Min(0)]
+    private int singleTestPrizeIndex = 0;
+
+    [SerializeField, Min(0)]
+    private int singleTestSpawnPointIndex = 0;
+
+    [SerializeField, Range(0f, 360f)]
+    private float singleTestYaw = 0f;
+
     [Header("Prize Selection")]
     [SerializeField, Min(1)] private int prizeCount = 5;
     [SerializeField] private bool randomizePrizeSelection = true;
@@ -618,6 +632,84 @@ public class PrizeManager : MonoBehaviour
             if (amount >= limit)
                 available.RemoveAt(pick);
         }
+
+        return true;
+    }
+
+    private bool TryPrepareSinglePrizeTest()
+    {
+        int i = singleTestPrizeIndex;
+
+        if (i < 0 || i >= layoutSourceCount ||
+            prizes[i] == null)
+        {
+            Debug.LogWarning("テスト景品番号が不正です。");
+            return false;
+        }
+
+        if (spawnPoints == null ||
+            singleTestSpawnPointIndex < 0 ||
+            singleTestSpawnPointIndex >= spawnPoints.Length ||
+            spawnPoints[singleTestSpawnPointIndex] == null)
+        {
+            Debug.LogWarning("テスト配置位置が不正です。");
+            return false;
+        }
+
+        ApplyDifficulty(false);
+
+        ResetLayoutPool();
+
+        activeLayoutIndex = 1;
+        activeLayoutSettings = normalLayout;
+        activeLayoutExpectedCount = 1;
+
+        Rigidbody prize = prizes[i];
+
+        selectedPrizes.Add(prize);
+
+        prize.isKinematic = true;
+        prize.useGravity = false;
+        prize.detectCollisions = true;
+
+        prize.transform.position =
+            spawnPoints[singleTestSpawnPointIndex].position;
+
+        prize.transform.rotation =
+            Quaternion.AngleAxis(
+                singleTestYaw, Vector3.up)
+            * originalWorldRotations[i];
+
+        prize.gameObject.SetActive(true);
+
+        ApplyPrizePhysics(i);
+
+        prize.constraints =
+            RigidbodyConstraints.None;
+
+        prize.detectCollisions =
+            originalDetectCollisions[i];
+
+        prize.useGravity =
+            originalUseGravity[i];
+
+        prize.isKinematic =
+            originalIsKinematic[i];
+
+        if (!prize.isKinematic)
+        {
+            prize.velocity = Vector3.zero;
+            prize.angularVelocity = Vector3.zero;
+        }
+
+        prizesVisible = true;
+
+        Physics.SyncTransforms();
+
+        Debug.Log(
+            transform.parent.name +
+            " / NORMAL単体テスト：" + prize.name +
+            " / Mass：" + prize.mass.ToString("F3"));
 
         return true;
     }
@@ -1141,13 +1233,19 @@ public class PrizeManager : MonoBehaviour
     {
         naturalDropCompleted = false;
 
+        if (singlePrizeTest && difficultyIndex == 1)
+        {
+            naturalDropCompleted = TryPrepareSinglePrizeTest();
+            completed?.Invoke(naturalDropCompleted);
+            yield break;
+        }
+
         if (difficultyIndex != 1 &&
             difficultyIndex != 2)
         {
             completed?.Invoke(false);
             yield break;
         }
-
         DifficultyLayout layout =
             difficultyIndex == 1
                 ? normalLayout
