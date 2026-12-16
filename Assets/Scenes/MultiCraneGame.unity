@@ -3354,12 +3354,14 @@ MonoBehaviour:
   startInputDelay: 0.15
   defaultDifficulty: 1
   defaultPlayCount: 1
+  maximumLayoutRetries: 1
+  layoutFailureDisplayTime: 2
   playTopBarHeight: 100
   centerDividerWidth: 5
   operationFrameWidth: 6
   operationFrameHoldTime: 0.3
   operationFrameColor: {r: 0, g: 1, b: 0, a: 1}
-  automaticFrameColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
+  automaticFrameColor: {r: 1, g: 0.97794986, b: 0.7232704, a: 1}
   prizeThumbnailHeight: 110
   prizeThumbnailSpacing: -10
   leftGroupOffset: {x: -20, y: -30}

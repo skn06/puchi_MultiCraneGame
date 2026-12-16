@@ -95,6 +95,20 @@ public class MultiCraneGameManager : MonoBehaviour
     private float remaining;
     private float prepareElapsed;
 
+    [Header("Layout Retry Settings")]
+
+    [Tooltip("景品生成失敗時の自動再試行回数")]
+    [SerializeField, Min(0)]
+    private int maximumLayoutRetries = 1;
+
+    [Tooltip("再試行にも失敗した場合のエラー表示時間")]
+    [SerializeField, Min(0.1f)]
+    private float layoutFailureDisplayTime = 2f;
+
+    private int layoutRetryCount;
+    private bool layoutFailureShowing;
+    private float layoutFailureElapsed;
+
     private readonly bool[] layoutFinished =
         new bool[2];
 
@@ -368,6 +382,24 @@ public class MultiCraneGameManager : MonoBehaviour
 
             case Phase.Preparing:
 
+                // 最終的な生成失敗時のエラー表示。
+                if (layoutFailureShowing)
+                {
+                    layoutFailureElapsed += Time.deltaTime;
+
+                    if (layoutFailureElapsed >=
+                        layoutFailureDisplayTime)
+                    {
+                        layoutFailureShowing = false;
+                        selectedRow = 0;
+                        remaining = playTimeLimit;
+
+                        phase = Phase.Menu;
+                    }
+
+                    break;
+                }
+
                 // 両台の景品生成完了を待つ。
                 if (!layoutFinished[0] ||
                     !layoutFinished[1])
@@ -375,27 +407,42 @@ public class MultiCraneGameManager : MonoBehaviour
                     break;
                 }
 
-                // 生成に失敗した状態では開始しない。
+                // どちらか一方でも生成に失敗した場合。
                 if (!layoutSucceeded[0] ||
                     !layoutSucceeded[1])
                 {
-                    Debug.LogWarning(
-                        "景品生成失敗：設定画面へ戻ります。");
-
                     foreach (PrizeManager manager in prizeManagers)
                     {
                         manager.SetPrizesActive(false);
                     }
 
-                    selectedRow = 0;
-                    remaining = playTimeLimit;
+                    // 指定回数まで自動再試行する。
+                    if (layoutRetryCount < maximumLayoutRetries)
+                    {
+                        layoutRetryCount++;
 
-                    phase = Phase.Menu;
+                        Debug.LogWarning(
+                            "景品生成失敗：自動再試行 " +
+                            layoutRetryCount + " / " +
+                            maximumLayoutRetries);
+
+                        BeginPreparation();
+                        BeginSessionLayout();
+
+                        break;
+                    }
+
+                    // 再試行にも失敗した場合。
+                    Debug.LogWarning(
+                        "景品生成失敗：再試行上限に到達。");
+
+                    layoutFailureShowing = true;
+                    layoutFailureElapsed = 0f;
 
                     break;
                 }
 
-                // 完全静止ではなく一定時間だけ待機する。
+                // 景品生成成功後の待機。
                 prepareElapsed += Time.deltaTime;
 
                 if (prepareElapsed >= minimumPrepareTime)
@@ -541,6 +588,11 @@ public class MultiCraneGameManager : MonoBehaviour
 
         if (phase == Phase.Menu)
         {
+
+            layoutRetryCount = 0;
+            layoutFailureShowing = false;
+            layoutFailureElapsed = 0f;
+
             totalRounds = playOptions[playOptionIndex];
             roundNumber = 1;
 
@@ -1536,7 +1588,12 @@ public class MultiCraneGameManager : MonoBehaviour
 
         // ゲーム開始時の表示
         string center =
-            phase == Phase.Preparing
+            phase == Phase.Preparing && layoutFailureShowing
+            ? "SETUP FAILED"
+            : phase == Phase.Preparing && layoutRetryCount > 0
+                && roundNumber == 1
+            ? "RETRYING..."
+            : phase == Phase.Preparing
             ? "PREPARING..."
             : phase == Phase.Ready
             ? "READY"
