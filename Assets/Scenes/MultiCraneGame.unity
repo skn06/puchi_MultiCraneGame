@@ -3036,37 +3036,13 @@ PrefabInstance:
       propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 2136787596075349491, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_ConstrainProportionsScale
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2147064845354658280, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_RootOrder
-      value: -1
-      objectReference: {fileID: 0}
     - target: {fileID: 2433709153458077805, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2442423041485548465, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: singlePrizeTest
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2442423041485548465, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: singleTestPrizeIndex
-      value: 6
-      objectReference: {fileID: 0}
-    - target: {fileID: 2458111667052539134, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_ConstrainProportionsScale
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3472649876657400411, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: m_Enabled
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3799709234737733554, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_RootOrder
-      value: -1
       objectReference: {fileID: 0}
     - target: {fileID: 4139943412416798125, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: inputMode
@@ -3108,68 +3084,8 @@ PrefabInstance:
       propertyPath: joystickLiftToggleButton
       value: JoyStick3RedButton
       objectReference: {fileID: 0}
-    - target: {fileID: 4422718871209866808, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_RootOrder
-      value: -1
-      objectReference: {fileID: 0}
-    - target: {fileID: 4422718871209866808, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_ConstrainProportionsScale
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 4508043872243309249, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_RootOrder
-      value: -1
-      objectReference: {fileID: 0}
-    - target: {fileID: 4508043872243309249, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_ConstrainProportionsScale
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 4691572987517721336, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_RootOrder
-      value: -1
-      objectReference: {fileID: 0}
-    - target: {fileID: 4691572987517721336, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_ConstrainProportionsScale
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5456902094462720343, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_RootOrder
-      value: -1
-      objectReference: {fileID: 0}
-    - target: {fileID: 5456902094462720343, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_ConstrainProportionsScale
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5662246264350985093, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_RootOrder
-      value: -1
-      objectReference: {fileID: 0}
     - target: {fileID: 6201962817981649865, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6225360598022953049, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_RootOrder
-      value: -1
-      objectReference: {fileID: 0}
-    - target: {fileID: 6225360598022953049, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_ConstrainProportionsScale
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6619701966730113372, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_RootOrder
-      value: -1
-      objectReference: {fileID: 0}
-    - target: {fileID: 6619701966730113372, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_ConstrainProportionsScale
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6815305169205510541, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_RootOrder
-      value: -1
-      objectReference: {fileID: 0}
-    - target: {fileID: 6815305169205510541, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_ConstrainProportionsScale
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7172623298131849915, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
@@ -3179,26 +3095,6 @@ PrefabInstance:
     - target: {fileID: 7487784033411283608, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: m_Name
       value: CraneController2
-      objectReference: {fileID: 0}
-    - target: {fileID: 7661407363076303845, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_ConstrainProportionsScale
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7710953935059330011, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_RootOrder
-      value: -1
-      objectReference: {fileID: 0}
-    - target: {fileID: 7710953935059330011, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_ConstrainProportionsScale
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8202658542880170120, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_RootOrder
-      value: -1
-      objectReference: {fileID: 0}
-    - target: {fileID: 8202658542880170120, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: m_ConstrainProportionsScale
-      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8489224675235904289, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: m_Enabled
@@ -3991,22 +3887,6 @@ PrefabInstance:
     - target: {fileID: 925011391095385807, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: m_Name
       value: CraneStation1
-      objectReference: {fileID: 0}
-    - target: {fileID: 2442423041485548465, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: singleTestYaw
-      value: 80
-      objectReference: {fileID: 0}
-    - target: {fileID: 2442423041485548465, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: singlePrizeTest
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 2442423041485548465, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: singleTestPrizeIndex
-      value: 16
-      objectReference: {fileID: 0}
-    - target: {fileID: 2442423041485548465, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
-      propertyPath: singleTestSpawnPointIndex
-      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 4139943412416798125, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: inputMode

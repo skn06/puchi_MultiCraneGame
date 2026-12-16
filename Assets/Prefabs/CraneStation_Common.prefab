@@ -766,29 +766,29 @@ MonoBehaviour:
     freezeInitialRotation: 1
     dropHeight: 0.05
     maximumSpawnTop: 3
-    minimumSpawnHeightRatio: 0.1
+    minimumSpawnHeightRatio: 0.5
     maximumSpawnHeightRatio: 0.8
   normalLayout:
-    bearCount: 5
-    otherPrizeCount: 7
-    minimumPrizeGap: 0.05
+    bearCount: 3
+    otherPrizeCount: 4
+    minimumPrizeGap: 0.4
     allowStacking: 1
     randomizeFullRotation: 1
     freezeInitialRotation: 0
     dropHeight: 0.15
     maximumSpawnTop: 3
-    minimumSpawnHeightRatio: 0.1
-    maximumSpawnHeightRatio: 0.8
+    minimumSpawnHeightRatio: 0.8
+    maximumSpawnHeightRatio: 1
   hardLayout:
     bearCount: 10
     otherPrizeCount: 16
-    minimumPrizeGap: 0.05
+    minimumPrizeGap: 0.15
     allowStacking: 1
     randomizeFullRotation: 1
     freezeInitialRotation: 0
     dropHeight: 0.25
     maximumSpawnTop: 4.5
-    minimumSpawnHeightRatio: 0.5
+    minimumSpawnHeightRatio: 0.8
     maximumSpawnHeightRatio: 1
   bearDuplicateRules:
   - maxTotal: 4
@@ -835,68 +835,68 @@ MonoBehaviour:
   prizePhysicsProfiles:
   - prizeType: TeddyRight
     massMultiplier: 0.69
-    staticFriction: 1
-    dynamicFriction: 0.9
+    staticFriction: 2
+    dynamicFriction: 1.9
     bounciness: 0
   - prizeType: Soccer
     massMultiplier: 1
-    staticFriction: 0.75
-    dynamicFriction: 0.65
+    staticFriction: 1.75
+    dynamicFriction: 1.65
     bounciness: 0.55
   - prizeType: Baseball
     massMultiplier: 2.67
-    staticFriction: 0.7
-    dynamicFriction: 0.6
+    staticFriction: 1.7
+    dynamicFriction: 1.6
     bounciness: 0.35
   - prizeType: Basketball
     massMultiplier: 0.75
-    staticFriction: 0.95
-    dynamicFriction: 0.85
+    staticFriction: 1.95
+    dynamicFriction: 1.85
     bounciness: 0.65
   - prizeType: BlueBowlingBall
     massMultiplier: 1.4
-    staticFriction: 0.4
-    dynamicFriction: 0.35
+    staticFriction: 1.4
+    dynamicFriction: 1.35
     bounciness: 0.05
   - prizeType: OrangeBowlingBall
     massMultiplier: 1.4
-    staticFriction: 0.4
-    dynamicFriction: 0.35
+    staticFriction: 1.4
+    dynamicFriction: 1.35
     bounciness: 0.05
   - prizeType: Golf
     massMultiplier: 1.67
-    staticFriction: 0.65
-    dynamicFriction: 0.55
+    staticFriction: 1.65
+    dynamicFriction: 1.55
     bounciness: 0.1
   - prizeType: Tennis
     massMultiplier: 1.83
-    staticFriction: 0.9
-    dynamicFriction: 0.8
+    staticFriction: 1.9
+    dynamicFriction: 1.8
     bounciness: 0.1
   - prizeType: Volleyball
     massMultiplier: 0.77
-    staticFriction: 0.65
-    dynamicFriction: 0.55
+    staticFriction: 1.65
+    dynamicFriction: 1.55
     bounciness: 0.5
   - prizeType: Football
     massMultiplier: 0.53
-    staticFriction: 0.95
-    dynamicFriction: 0.85
+    staticFriction: 1.95
+    dynamicFriction: 1.85
     bounciness: 0.4
   - prizeType: Dice
     massMultiplier: 1.35
-    staticFriction: 1.5
-    dynamicFriction: 1.3
+    staticFriction: 3
+    dynamicFriction: 2.8
     bounciness: 0.15
   - prizeType: RubiksCube
     massMultiplier: 1.54
-    staticFriction: 1.5
-    dynamicFriction: 1.3
+    staticFriction: 2.5
+    dynamicFriction: 2.3
     bounciness: 0.1
   - prizeType: Pyraminx
     massMultiplier: 1.15
-    staticFriction: 1.5
-    dynamicFriction: 1.3
+    staticFriction: 8
+    dynamicFriction: 7.8
     bounciness: 0.1
 --- !u!1 &683985003429512976
 GameObject:

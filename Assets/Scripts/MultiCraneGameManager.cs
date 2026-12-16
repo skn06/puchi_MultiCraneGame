@@ -251,6 +251,29 @@ public class MultiCraneGameManager : MonoBehaviour
             return;
         }
 
+        // Backspaceでゲーム全体を初期状態に戻す。
+        if (Input.GetKeyDown(KeyCode.Backspace))
+        {
+            int sceneIndex = gameObject.scene.buildIndex;
+
+            if (sceneIndex < 0 ||
+                !Application.CanStreamedLevelBeLoaded(sceneIndex))
+            {
+                Debug.LogWarning(
+                    "リセット失敗：現在のSceneをBuild Settingsに登録してください。");
+
+                return;
+            }
+
+            Time.timeScale = 1f;
+
+            UnityEngine.SceneManagement.SceneManager.LoadScene(
+                sceneIndex,
+                UnityEngine.SceneManagement.LoadSceneMode.Single);
+
+            return;
+        }
+
         if (InPlay)
         {
             for (int i = 0; i < 2; i++)

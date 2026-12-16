@@ -1339,6 +1339,9 @@ public class PrizeManager : MonoBehaviour
         List<Rigidbody> released =
             new List<Rigidbody>();
 
+        List<Bounds> initialDropBounds =
+            new List<Bounds>();
+
         foreach (int i in selected)
         {
             Rigidbody prize = prizes[i];
@@ -1385,14 +1388,81 @@ public class PrizeManager : MonoBehaviour
 
                 prize.gameObject.SetActive(true);
 
-                if (activeLayoutPlanner.TryPlaceNaturalDrop(
-                        prize,
-                        occupied,
-                        maximumPlacementAttempts))
+                if (difficultyIndex == 1)
                 {
-                    placed = true;
-                    break;
+                    float minimumGap = Mathf.Max(
+                        0f, layout.minimumPrizeGap);
+
+                    for (int attempt = 0;
+                         attempt < maximumPlacementAttempts;
+                         attempt++)
+                    {
+                        if (!activeLayoutPlanner.TryPlaceNaturalDrop(
+                                prize,
+                                occupied,
+                                1))
+                        {
+                            continue;
+                        }
+
+                        Physics.SyncTransforms();
+
+                        if (!activeLayoutPlanner.TryGetPlacementBounds(
+                                prize, out Bounds candidateBounds))
+                        {
+                            continue;
+                        }
+
+                        bool validGap = true;
+
+                        foreach (Bounds previousBounds
+                            in initialDropBounds)
+                        {
+                            float dx = Mathf.Max(
+                                0f,
+                                previousBounds.min.x
+                                    - candidateBounds.max.x,
+                                candidateBounds.min.x
+                                    - previousBounds.max.x);
+
+                            float dz = Mathf.Max(
+                                0f,
+                                previousBounds.min.z
+                                    - candidateBounds.max.z,
+                                candidateBounds.min.z
+                                    - previousBounds.max.z);
+
+                            float distance = Mathf.Sqrt(
+                                dx * dx + dz * dz);
+
+                            if (distance < minimumGap)
+                            {
+                                validGap = false;
+                                break;
+                            }
+                        }
+
+                        if (!validGap)
+                            continue;
+
+                        initialDropBounds.Add(
+                            candidateBounds);
+
+                        placed = true;
+                        break;
+                    }
                 }
+                else
+                {
+                    placed =
+                        activeLayoutPlanner.TryPlaceNaturalDrop(
+                            prize,
+                            occupied,
+                            maximumPlacementAttempts);
+                }
+
+                if (placed)
+                    break;
 
                 prize.gameObject.SetActive(false);
 
