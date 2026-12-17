@@ -653,9 +653,9 @@ Camera:
   m_NormalizedViewPortRect:
     serializedVersion: 2
     x: 0.5
-    y: 0.09773547
+    y: 0.11
     width: 0.5
-    height: 0.7541805
+    height: 0.72333336
   near clip plane: 0.3
   far clip plane: 1000
   field of view: 40
@@ -3049,7 +3049,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4139943412416798125, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: inputMode
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4139943412416798125, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: forwardKey
@@ -3263,9 +3263,9 @@ Camera:
   m_NormalizedViewPortRect:
     serializedVersion: 2
     x: 0
-    y: 0.09773547
+    y: 0.11
     width: 0.5
-    height: 0.7541805
+    height: 0.72333336
   near clip plane: 0.3
   far clip plane: 1000
   field of view: 40
@@ -3900,7 +3900,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4139943412416798125, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: inputMode
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4139943412416798125, guid: e7836e4e1b9d8db41b573301390d2fa4, type: 3}
       propertyPath: invertHorizontal
